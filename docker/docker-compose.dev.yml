@@ -121,7 +121,7 @@ services:
     env_file:
       - .env
     ports:
-      - 3000:3000
+      - 3010:3000
       - 24678:24678
     restart: unless-stopped
     depends_on:
@@ -142,7 +142,7 @@ services:
       args:
         - DEVICE=cpu # set to one of [armnn, cuda, rocm, openvino, openvino-wsl, rknn] for accelerated inference
     ports:
-      - 3003:3003
+      - 3002:3003
     volumes:
       - ../machine-learning/immich_ml:/usr/src/immich_ml
       - model_cache:/cache
