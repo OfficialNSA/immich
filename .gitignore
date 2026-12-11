@@ -1,5 +1,7 @@
 **/node_modules/**
 
+library
+
 .DS_Store
 .vscode/*
 !.vscode/launch.json
