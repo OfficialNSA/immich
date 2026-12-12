@@ -4,6 +4,7 @@ type LayoutOptions = {
   headerHeight: number;
   rowHeight: number;
   gap: number;
+  blockLayout: boolean;
 };
 export abstract class VirtualScrollManager {
   topSectionHeight = $state(0);
@@ -22,6 +23,7 @@ export abstract class VirtualScrollManager {
   #rowHeight = $state(235);
   #headerHeight = $state(48);
   #gap = $state(12);
+  #blockLayout = $state(false);
   #scrolling = $state(false);
   #suspendTransitions = $state(false);
   #resetScrolling = debounce(() => (this.#scrolling = false), 1000);
@@ -76,6 +78,18 @@ export abstract class VirtualScrollManager {
 
   get gap() {
     return this.#gap;
+  }
+
+  #setBlockLayout(value: boolean) {
+    if (this.#blockLayout === value) {
+      return false;
+    }
+    this.#blockLayout = value;
+    return true;
+  }
+
+  get blockLayout() {
+    return this.#blockLayout;
   }
 
   #setRowHeight(value: number) {
@@ -142,11 +156,17 @@ export abstract class VirtualScrollManager {
 
   protected updateViewportGeometry(_: boolean) {}
 
-  setLayoutOptions({ headerHeight = 48, rowHeight = 235, gap = 12 }: Partial<LayoutOptions> = {}) {
+  setLayoutOptions({
+    headerHeight = 48,
+    rowHeight = 235,
+    gap = 12,
+    blockLayout = false,
+  }: Partial<LayoutOptions> = {}) {
     let changed = false;
-    changed ||= this.#setHeaderHeight(headerHeight);
-    changed ||= this.#setGap(gap);
-    changed ||= this.#setRowHeight(rowHeight);
+    changed = this.#setHeaderHeight(headerHeight) || changed;
+    changed = this.#setGap(gap) || changed;
+    changed = this.#setRowHeight(rowHeight) || changed;
+    changed = this.#setBlockLayout(blockLayout) || changed;
     if (changed) {
       this.refreshLayout();
     }

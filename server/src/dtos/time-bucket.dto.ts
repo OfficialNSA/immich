@@ -33,6 +33,9 @@ const TimeBucketQueryBaseSchema = z
     hasCoordinates: stringToBool
       .optional()
       .describe('Filter by GPS coordinates (true for assets with coordinates only, false for assets without)'),
+    isSorted: stringToBool
+      .optional()
+      .describe('Filter by whether the asset is sorted into a main album (false lists the assets awaiting review)'),
     key: z.string().optional(),
     slug: z.string().optional(),
     bbox: z

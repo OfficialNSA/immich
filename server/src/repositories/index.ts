@@ -10,6 +10,8 @@ import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
+import { CalendarRepository } from 'src/repositories/calendar.repository.js';
+import { CaptionRepository } from 'src/repositories/caption.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CronRepository } from 'src/repositories/cron.repository.js';
@@ -38,7 +40,9 @@ import { PersonUserRepository } from 'src/repositories/person-user.repository.js
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { QueueHistoryRepository } from 'src/repositories/queue-history.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { ReviewRepository } from 'src/repositories/review.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { ServerInfoRepository } from 'src/repositories/server-info.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
@@ -84,6 +88,9 @@ export const repositories = [
   IntegrityRepository,
   JobRepository,
   LibraryRepository,
+  CalendarRepository,
+  ReviewRepository,
+  CaptionRepository,
   LoggingRepository,
   MachineLearningRepository,
   MapRepository,
@@ -101,6 +108,7 @@ export const repositories = [
   PersonUserRepository,
   PluginRepository,
   ProcessRepository,
+  QueueHistoryRepository,
   ResourceRepository,
   SearchRepository,
   SessionRepository,

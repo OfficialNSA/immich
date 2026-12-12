@@ -7,8 +7,10 @@
   import { Route } from '#lib/route.ts';
   import { OnboardingRole } from '#lib/types.ts';
   import {
+    mdiCalendarMonthOutline,
     mdiCellphoneArrowDownVariant,
     mdiCloudCheckOutline,
+    mdiFolderMultipleImage,
     mdiHarddisk,
     mdiIncognito,
     mdiThemeLightDark,
@@ -18,11 +20,13 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import OnboardingBackup from './OnboardingBackup.svelte';
+  import OnboardingCalendars from './OnboardingCalendars.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
   import OnboardingServerPrivacy from './OnboardingServerPrivacy.svelte';
+  import OnboardingSources from './OnboardingSources.svelte';
   import OnboardingStorageTemplate from './OnboardingStorageTemplate.svelte';
   import OnboardingTheme from './OnboardingTheme.svelte';
   import OnboardingUserPrivacy from './OnboardingUserPrivacy.svelte';
@@ -39,7 +43,9 @@
       | typeof OnboardingServerPrivacy
       | typeof OnboardingUserPrivacy
       | typeof OnboardingMobileApp
-      | typeof OnboardingLanguage;
+      | typeof OnboardingLanguage
+      | typeof OnboardingSources
+      | typeof OnboardingCalendars;
     role: OnboardingRole;
     title?: string;
     icon?: string;
@@ -81,6 +87,20 @@
       role: OnboardingRole.SERVER,
       title: $t('admin.storage_template_settings'),
       icon: mdiHarddisk,
+    },
+    {
+      name: 'sources',
+      component: OnboardingSources,
+      role: OnboardingRole.SERVER,
+      title: $t('onboarding_sources_title'),
+      icon: mdiFolderMultipleImage,
+    },
+    {
+      name: 'calendars',
+      component: OnboardingCalendars,
+      role: OnboardingRole.USER,
+      title: $t('calendars'),
+      icon: mdiCalendarMonthOutline,
     },
     {
       name: 'backup',

@@ -349,6 +349,38 @@
           />
         </div>
       </SettingAccordion>
+
+      <SettingAccordion
+        key="caption"
+        title={$t('admin.machine_learning_caption')}
+        subtitle={$t('admin.machine_learning_caption_description')}
+      >
+        <div class="mt-4 ml-4 flex flex-col gap-4">
+          <SettingSwitch
+            title={$t('admin.machine_learning_caption_enabled')}
+            subtitle={$t('admin.machine_learning_caption_enabled_description')}
+            key="machineLearning.caption.enabled"
+            bind:checked={configToEdit.machineLearning.caption.enabled}
+            disabled={!configToEdit.machineLearning.enabled}
+          />
+
+          <hr />
+
+          <SettingSelect
+            label={$t('admin.machine_learning_caption_model')}
+            desc={$t('admin.machine_learning_caption_model_description')}
+            name="caption-model"
+            key="machineLearning.caption.modelName"
+            bind:value={configToEdit.machineLearning.caption.modelName}
+            options={[
+              { text: 'Florence-2-base', value: 'Florence-2-base' },
+              { text: 'Florence-2-large', value: 'Florence-2-large' },
+            ]}
+            disabled={!configToEdit.machineLearning.enabled || !configToEdit.machineLearning.caption.enabled}
+            isEdited={configToEdit.machineLearning.caption.modelName !== config.machineLearning.caption.modelName}
+          />
+        </div>
+      </SettingAccordion>
       <SystemConfigButtonRow bind:configToEdit keys={['machineLearning']} />
     </form>
   </div>

@@ -2110,6 +2110,51 @@ class TestOcr:
         assert {shape.batch for shape in text_recognizer.shape_policy.dims} == {1, 6}
 
 
+class TestCaption:
+    def test_parses_grounded_phrases(self) -> None:
+        from immich_ml.models.caption.florence import _parse_phrases
+
+        kids = "<loc_0><loc_0><loc_499><loc_999>" * 2
+        text = f"<s>a man<loc_100><loc_200><loc_300><loc_400>two kids{kids}</s>"
+
+        assert _parse_phrases(text) == [
+            {"phrase": "a man", "boxes": [[0.1005, 0.2005, 0.3005, 0.4005]]},
+            {"phrase": "two kids", "boxes": [[0.0005, 0.0005, 0.4995, 0.9995]]},
+        ]
+
+    def test_skips_phrases_without_boxes(self) -> None:
+        from immich_ml.models.caption.florence import _parse_phrases
+
+        assert _parse_phrases("<s>a man</s>") == []
+
+    def test_limits_boxes_per_phrase(self) -> None:
+        from immich_ml.models.caption.florence import MAX_BOXES_PER_PHRASE, _parse_phrases
+
+        boxes = "".join(f"<loc_{index}><loc_{index}><loc_{index + 1}><loc_{index + 1}>" for index in range(10))
+
+        assert len(_parse_phrases(f"pillows{boxes}")[0]["boxes"]) == MAX_BOXES_PER_PHRASE
+
+    def test_blocks_repeated_ngrams(self) -> None:
+        from immich_ml.models.caption.florence import _blocked_ngrams
+
+        assert _blocked_ngrams([1, 2, 3, 4, 1, 2], 3) == {3}
+        assert _blocked_ngrams([1, 2], 3) == set()
+
+    def test_pipeline_routes_caption_text_requests(self) -> None:
+        from pydantic import TypeAdapter
+
+        from immich_ml.models.caption.text import CaptionTextEncoder
+        from immich_ml.pipeline import PipelineRequest
+
+        request = TypeAdapter(PipelineRequest).validate_python(
+            {"caption": {"textual": {"modelName": "multilingual-e5-small", "options": {"prefix": "query"}}}}
+        )
+
+        [entry] = list(request.entries())
+        assert entry.model is CaptionTextEncoder
+        assert entry.options.prefix == "query"
+
+
 def stub_model() -> mock.MagicMock:
     """A model class that makes mocks, where only what the cache does with its entries matters."""
     model = mock.MagicMock(sources=(ModelSource.INSIGHTFACE,))

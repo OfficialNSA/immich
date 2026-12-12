@@ -3062,6 +3062,51 @@
         "x-immich-state": "Stable"
       }
     },
+    "/albums/{id}/dissolve": {
+      "post": {
+        "description": "Move all photos of a main album and its subfolders back to review, then delete the album and its folder on disk.",
+        "operationId": "dissolveAlbum",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Dissolve a main album",
+        "tags": [
+          "Albums"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "album.delete"
+      }
+    },
     "/albums/{id}/map-markers": {
       "get": {
         "description": "Retrieve map marker information for a specific album by its ID.",
@@ -6535,6 +6580,251 @@
           }
         ],
         "x-immich-state": "Stable"
+      }
+    },
+    "/calendars": {
+      "get": {
+        "description": "Retrieve the calendars of the current user.",
+        "operationId": "getCalendars",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve calendars",
+        "tags": [
+          "Calendars"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      },
+      "post": {
+        "description": "Connect an iCal address or import an exported .ics file.",
+        "operationId": "createCalendar",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Create a calendar",
+        "tags": [
+          "Calendars"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/calendars/{id}": {
+      "delete": {
+        "description": "Delete a calendar and its events.",
+        "operationId": "deleteCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Delete a calendar",
+        "tags": [
+          "Calendars"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      },
+      "put": {
+        "description": "Rename a calendar, change its address or replace its events with a new .ics file.",
+        "operationId": "updateCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update a calendar",
+        "tags": [
+          "Calendars"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/calendars/{id}/sync": {
+      "post": {
+        "description": "Download the events of a calendar from its iCal address again.",
+        "operationId": "syncCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Refresh a calendar",
+        "tags": [
+          "Calendars"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
       }
     },
     "/cluster-groups/requests": {
@@ -12140,6 +12430,77 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/queues/{name}/history": {
+      "get": {
+        "description": "Retrieves the recorded changes of the queue statistics since the given time.",
+        "operationId": "getQueueHistory",
+        "parameters": [
+          {
+            "description": "Start of the time range",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "example": "2024-01-01T00:00:00.000Z",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/QueueName"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueHistoryResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve queue history",
+        "tags": [
+          "Queues"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "queue.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/queues/{name}/jobs": {
       "delete": {
         "description": "Removes all jobs from the specified queue.",
@@ -12202,6 +12563,17 @@
         "description": "Retrieves a list of queue jobs from the specified queue.",
         "operationId": "getQueueJobs",
         "parameters": [
+          {
+            "description": "Maximum number of jobs per status",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
           {
             "in": "path",
             "name": "name",
@@ -12266,6 +12638,338 @@
         ],
         "x-immich-permission": "queueJob.read",
         "x-immich-state": "Alpha"
+      }
+    },
+    "/queues/{name}/jobs/cancel": {
+      "post": {
+        "description": "Cancels running jobs of the specified queue, including jobs that stopped responding.",
+        "operationId": "cancelQueueJobs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/QueueName"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueJobCancelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueJobCancelResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Cancel active queue jobs",
+        "tags": [
+          "Queues"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "queueJob.delete",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/queues/{name}/jobs/{id}/logs": {
+      "get": {
+        "description": "Retrieves the log lines written while the job was running.",
+        "operationId": "getQueueJobLogs",
+        "parameters": [
+          {
+            "description": "Job ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/QueueName"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueJobLogsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve queue job logs",
+        "tags": [
+          "Queues"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "queueJob.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/review/analyze": {
+      "post": {
+        "description": "Suggest album names and folders for a selection of photos based on dates, calendars, people, places and scenes.",
+        "operationId": "analyzeAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAnalyzeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAnalysisResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Analyze photos",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/captions/{id}": {
+      "get": {
+        "description": "Retrieve the machine learning description of a photo.",
+        "operationId": "getAssetCaption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaptionResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve an image description",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/prepare": {
+      "post": {
+        "description": "Queue the missing machine learning jobs of a selection of photos.",
+        "operationId": "prepareAssetsForReview",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAnalyzeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPrepareResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Prepare photos for analysis",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/sort": {
+      "post": {
+        "description": "Copy photos into a library folder, or move them when they already are in the library. The original files of uploads and external libraries stay untouched.",
+        "operationId": "sortAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSortDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSortResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Sort photos into a folder",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
       }
     },
     "/search/cities": {
@@ -17174,6 +17878,15 @@
             }
           },
           {
+            "description": "Filter by whether the asset is sorted into a main album (false lists the assets awaiting review)",
+            "in": "query",
+            "name": "isSorted",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by trash status (true for trashed assets only, false for non-trashed only)",
             "in": "query",
             "name": "isTrashed",
@@ -17376,6 +18089,15 @@
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by whether the asset is sorted into a main album (false lists the assets awaiting review)",
+            "in": "query",
+            "name": "isSorted",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -19284,6 +20006,14 @@
       "name": "Jobs"
     },
     {
+      "description": "Calendars are imported from iCal addresses or .ics files and are used to suggest album names while sorting photos.",
+      "name": "Calendars"
+    },
+    {
+      "description": "Endpoints for reviewing unsorted photos: analyze a selection for album suggestions and sort it into the library folders.",
+      "name": "Review"
+    },
+    {
       "description": "An external library is made up of input file paths or expressions that are scanned for asset files. Discovered files are automatically imported. Assets much be unique within a library, but can be duplicated across libraries. Each user has a default upload library, and can have one or more external libraries.",
       "name": "Libraries"
     },
@@ -19555,6 +20285,28 @@
         },
         "required": [
           "database"
+        ],
+        "type": "object"
+      },
+      "AdminConfigCaptionDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the task is enabled",
+            "type": "boolean"
+          },
+          "modelName": {
+            "description": "Name of the model to use",
+            "type": "string"
+          },
+          "searchModelName": {
+            "description": "Name of the text model used to search image descriptions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "modelName",
+          "searchModelName"
         ],
         "type": "object"
       },
@@ -20147,6 +20899,9 @@
           "backgroundTask": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
+          "caption": {
+            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
+          },
           "editor": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
@@ -20192,6 +20947,7 @@
         },
         "required": [
           "backgroundTask",
+          "caption",
           "editor",
           "faceDetection",
           "integrityCheck",
@@ -20312,6 +21068,9 @@
           "availabilityChecks": {
             "$ref": "#/components/schemas/AdminConfigMachineLearningAvailabilityChecksDto"
           },
+          "caption": {
+            "$ref": "#/components/schemas/AdminConfigCaptionDto"
+          },
           "clip": {
             "$ref": "#/components/schemas/AdminConfigClipDto"
           },
@@ -20339,6 +21098,7 @@
         },
         "required": [
           "availabilityChecks",
+          "caption",
           "clip",
           "duplicateDetection",
           "enabled",
@@ -22933,6 +23693,32 @@
         ],
         "type": "string"
       },
+      "CalendarCreateDto": {
+        "properties": {
+          "ics": {
+            "description": "Contents of an exported .ics file",
+            "maxLength": 10000000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Calendar name",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "iCal address, for example the secret address of a Google calendar",
+            "format": "uri",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CalendarHeatmapResponseDto": {
         "properties": {
           "from": {
@@ -22990,6 +23776,90 @@
           "Taken"
         ],
         "type": "string"
+      },
+      "CalendarResponseDto": {
+        "properties": {
+          "createdAt": {
+            "description": "Creation date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "eventCount": {
+            "description": "Number of stored events",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Calendar ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Calendar name",
+            "type": "string"
+          },
+          "syncError": {
+            "description": "Error of the last import",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncedAt": {
+            "description": "Last successful import",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "iCal address, null for uploaded files",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "eventCount",
+          "id",
+          "name",
+          "syncError",
+          "syncedAt",
+          "url"
+        ],
+        "type": "object"
+      },
+      "CalendarUpdateDto": {
+        "properties": {
+          "ics": {
+            "description": "Contents of an exported .ics file",
+            "maxLength": 10000000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Calendar name",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "iCal address, for example the secret address of a Google calendar",
+            "format": "uri",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "CastResponse": {
         "properties": {
@@ -24248,6 +25118,12 @@
           "VersionCheck",
           "OcrQueueAll",
           "Ocr",
+          "CaptionQueueAll",
+          "Caption",
+          "CaptionSearchQueueAll",
+          "CaptionSearch",
+          "CalendarSyncQueueAll",
+          "CalendarSync",
           "WorkflowAssetTrigger",
           "IntegrityUntrackedFilesQueueAll",
           "IntegrityUntrackedFiles",
@@ -27928,6 +28804,95 @@
         },
         "type": "object"
       },
+      "QueueHistoryResponseDto": {
+        "properties": {
+          "active": {
+            "description": "Number of active jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "Time of the recorded change",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "delayed": {
+            "description": "Number of delayed jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Number of failed jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "isPaused": {
+            "description": "Whether the queue was paused",
+            "type": "boolean"
+          },
+          "waiting": {
+            "description": "Number of waiting jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "createdAt",
+          "delayed",
+          "failed",
+          "isPaused",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "QueueJobCancelDto": {
+        "properties": {
+          "jobIds": {
+            "description": "Jobs to cancel, all active jobs when omitted",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "QueueJobCancelResponseDto": {
+        "properties": {
+          "count": {
+            "description": "Number of cancelled jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "QueueJobLogsResponseDto": {
+        "properties": {
+          "logs": {
+            "description": "Log lines written while the job was running",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "logs"
+        ],
+        "type": "object"
+      },
       "QueueJobResponseDto": {
         "properties": {
           "data": {
@@ -27938,12 +28903,39 @@
             },
             "type": "object"
           },
+          "failedReason": {
+            "description": "Reason the job failed",
+            "type": "string"
+          },
+          "finishedOn": {
+            "description": "Timestamp when the job finished",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "id": {
             "description": "Job ID",
             "type": "string"
           },
           "name": {
             "$ref": "#/components/schemas/JobName"
+          },
+          "processedOn": {
+            "description": "Timestamp when the job started processing",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "stacktrace": {
+            "description": "Stack traces of failed attempts",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QueueJobStatus",
+            "description": "Job status"
           },
           "timestamp": {
             "description": "Job creation timestamp",
@@ -27989,6 +28981,7 @@
           "notifications",
           "backupDatabase",
           "ocr",
+          "caption",
           "workflow",
           "integrityCheck",
           "editor"
@@ -28129,6 +29122,9 @@
           "backupDatabase": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
+          "caption": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "duplicateDetection": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -28184,6 +29180,7 @@
         "required": [
           "backgroundTask",
           "backupDatabase",
+          "caption",
           "duplicateDetection",
           "editor",
           "faceDetection",
@@ -29010,6 +30007,408 @@
         "required": [
           "lastImportFileName",
           "lastUpdate"
+        ],
+        "type": "object"
+      },
+      "ReviewAnalysisResponseDto": {
+        "properties": {
+          "calendarEvents": {
+            "description": "Calendar events during the selection",
+            "items": {
+              "$ref": "#/components/schemas/ReviewCalendarMatchDto"
+            },
+            "type": "array"
+          },
+          "captions": {
+            "description": "Image descriptions of the selection",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date": {
+            "description": "Date of the earliest selected asset (YYYY-MM-DD)",
+            "type": "string"
+          },
+          "endDate": {
+            "description": "Date of the latest selected asset (YYYY-MM-DD)",
+            "type": "string"
+          },
+          "people": {
+            "description": "Named people in the selection",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSignalDto"
+            },
+            "type": "array"
+          },
+          "places": {
+            "description": "Places in the selection",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSignalDto"
+            },
+            "type": "array"
+          },
+          "scenes": {
+            "description": "Detected scenes, count is a confidence in percent",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSignalDto"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatusDto"
+          },
+          "suggestions": {
+            "description": "Album suggestions, best first",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSuggestionDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "calendarEvents",
+          "captions",
+          "date",
+          "endDate",
+          "people",
+          "places",
+          "scenes",
+          "status",
+          "suggestions"
+        ],
+        "type": "object"
+      },
+      "ReviewAnalyzeDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetIds"
+        ],
+        "type": "object"
+      },
+      "ReviewCalendarMatchDto": {
+        "properties": {
+          "calendarName": {
+            "description": "Calendar name",
+            "type": "string"
+          },
+          "count": {
+            "description": "Number of selected assets taken during the event",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "endAt": {
+            "description": "End of the event",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "isAllDay": {
+            "description": "Whether the event lasts all day",
+            "type": "boolean"
+          },
+          "location": {
+            "description": "Event location",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startAt": {
+            "description": "Start of the event",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "title": {
+            "description": "Event title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "calendarName",
+          "count",
+          "endAt",
+          "isAllDay",
+          "location",
+          "startAt",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ReviewCaptionResponseDto": {
+        "properties": {
+          "caption": {
+            "description": "Image description",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "caption"
+        ],
+        "type": "object"
+      },
+      "ReviewPrepareResponseDto": {
+        "properties": {
+          "queued": {
+            "description": "Number of queued jobs",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      },
+      "ReviewReasonDto": {
+        "properties": {
+          "label": {
+            "description": "Human readable value, e.g. a calendar event title or a person name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ReviewReasonType"
+          }
+        },
+        "required": [
+          "label",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReviewReasonType": {
+        "description": "Source of a suggestion",
+        "enum": [
+          "existing",
+          "calendar",
+          "people",
+          "place",
+          "scene",
+          "caption",
+          "date"
+        ],
+        "type": "string"
+      },
+      "ReviewSignalDto": {
+        "properties": {
+          "count": {
+            "description": "Number of selected assets with this value",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "label": {
+            "description": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "label"
+        ],
+        "type": "object"
+      },
+      "ReviewSortDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "folderPath": {
+            "description": "Target folder relative to the library, e.g. 2025/2025-09-13 Hochzeit",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetIds",
+          "folderPath"
+        ],
+        "type": "object"
+      },
+      "ReviewSortResponseDto": {
+        "properties": {
+          "albumId": {
+            "description": "Main album of the target folder",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folderPath": {
+            "description": "Target folder relative to the library",
+            "type": "string"
+          },
+          "results": {
+            "description": "Result per asset",
+            "items": {
+              "properties": {
+                "error": {
+                  "$ref": "#/components/schemas/BulkIdErrorReason"
+                },
+                "errorMessage": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "ID",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                  "type": "string"
+                },
+                "success": {
+                  "description": "Whether operation succeeded",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "albumId",
+          "folderPath",
+          "results"
+        ],
+        "type": "object"
+      },
+      "ReviewStatusDto": {
+        "properties": {
+          "calendarCount": {
+            "description": "Number of connected calendars",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "captionEnabled": {
+            "description": "Whether image descriptions are enabled",
+            "type": "boolean"
+          },
+          "durationMs": {
+            "description": "Time spent on the analysis",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "facesEnabled": {
+            "description": "Whether facial recognition is enabled",
+            "type": "boolean"
+          },
+          "smartSearchEnabled": {
+            "description": "Whether CLIP is enabled",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "Number of analyzed assets",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withCaption": {
+            "description": "Assets with an image description",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withFaces": {
+            "description": "Assets whose faces were detected",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withPreview": {
+            "description": "Assets with a generated preview",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withSmartSearch": {
+            "description": "Assets with a CLIP embedding",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calendarCount",
+          "captionEnabled",
+          "durationMs",
+          "facesEnabled",
+          "smartSearchEnabled",
+          "total",
+          "withCaption",
+          "withFaces",
+          "withPreview",
+          "withSmartSearch"
+        ],
+        "type": "object"
+      },
+      "ReviewSuggestionDto": {
+        "properties": {
+          "albumId": {
+            "description": "Existing main album with this folder",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "albumName": {
+            "description": "Suggested album name",
+            "type": "string"
+          },
+          "folderPath": {
+            "description": "Suggested folder relative to the library",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Signals this suggestion is based on",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReasonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "albumId",
+          "albumName",
+          "folderPath",
+          "reasons"
         ],
         "type": "object"
       },
@@ -35661,6 +37060,18 @@
         ],
         "type": "object"
       },
+      "UserConfigCaptionDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the task is enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "UserConfigClipDto": {
         "properties": {
           "enabled": {
@@ -35846,6 +37257,9 @@
       },
       "UserConfigMachineLearningDto": {
         "properties": {
+          "caption": {
+            "$ref": "#/components/schemas/UserConfigCaptionDto"
+          },
           "clip": {
             "$ref": "#/components/schemas/UserConfigClipDto"
           },
@@ -35864,6 +37278,7 @@
           }
         },
         "required": [
+          "caption",
           "clip",
           "duplicateDetection",
           "enabled",

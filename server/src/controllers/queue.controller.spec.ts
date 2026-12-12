@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { QueueController } from 'src/controllers/queue.controller.js';
+import { QueueHistoryService } from 'src/services/queue-history.service.js';
 import { QueueService } from 'src/services/queue.service.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
@@ -8,7 +9,10 @@ describe(QueueController.name, () => {
   const service = mockBaseService(QueueService);
 
   beforeAll(async () => {
-    ctx = await controllerSetup(QueueController, [{ provide: QueueService, useValue: service }]);
+    ctx = await controllerSetup(QueueController, [
+      { provide: QueueService, useValue: service },
+      { provide: QueueHistoryService, useValue: mockBaseService(QueueHistoryService) },
+    ]);
     return () => ctx.close();
   });
 

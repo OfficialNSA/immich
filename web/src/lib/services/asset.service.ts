@@ -34,7 +34,7 @@ import { downloadUrl, getAssetMediaUrl, getSharedLink } from '#lib/utils.ts';
 import { delay, getOwnedAssetsWithWarning } from '#lib/utils/asset-utils.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { isInboxAlbum, isMainAlbum } from '#lib/utils/main-album-utils.ts';
+import { isMainAlbum } from '#lib/utils/main-album-utils.ts';
 import { fromTimelinePlainDateTime, toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import {
   AssetJobName,
@@ -191,7 +191,7 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     title: album && isMainAlbum(album) ? $t('remove_from_main_album') : $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && !isInboxAlbum(album) && (isAlbumOwner || assetMultiSelectManager.isAllUserOwned),
+    $if: () => !!album && (isAlbumOwner || assetMultiSelectManager.isAllUserOwned),
     onAction: () => handleBulkRemoveAssetsFromAlbum(assetIds, album!),
   };
 
@@ -368,7 +368,7 @@ export const getAssetActions = (
     title: album && isMainAlbum(album) ? $t('remove_from_main_album') : $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && !isInboxAlbum(album) && (isOwner || isAlbumOwner),
+    $if: () => !!album && (isOwner || isAlbumOwner),
     onAction: () => handleRemoveAssetsFromAlbum([asset.id], album!),
   };
 

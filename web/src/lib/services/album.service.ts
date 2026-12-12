@@ -8,6 +8,7 @@ import {
   addAssetsToAlbumsMutation,
   addUsersToAlbumMutation,
   deleteAlbumMutation,
+  dissolveAlbumMutation,
   removeUserFromAlbumMutation,
   updateAlbumInfoMutation,
   updateAlbumUserMutation,
@@ -18,13 +19,14 @@ import { createAlbumAndRedirect } from '#lib/utils/album-utils.ts';
 import { downloadArchive } from '#lib/utils/asset-utils.ts';
 import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { isMainAlbum } from '#lib/utils/main-album-utils.ts';
+import { isEventAlbum, isMainAlbum } from '#lib/utils/main-album-utils.ts';
 import { AlbumUserRole, type AlbumResponseDto, type UserResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
 import {
   mdiCogOutline,
   mdiDownload,
   mdiExitToApp,
+  mdiFolderRemoveOutline,
   mdiImageOutline,
   mdiLink,
   mdiPin,
@@ -85,6 +87,13 @@ export const getAlbumActions = ($t: MessageFormatter, album: AlbumResponseDto) =
     onAction: () => handleDeleteAlbum(album),
   };
 
+  const Dissolve: ActionItem = {
+    title: $t('dissolve_main_album'),
+    icon: mdiFolderRemoveOutline,
+    $if: () => isOwned && isMainAlbum(album),
+    onAction: () => handleDissolveAlbum(album),
+  };
+
   const Download: ActionItem = {
     title: $t('download'),
     icon: mdiDownload,
@@ -127,7 +136,7 @@ export const getAlbumActions = ($t: MessageFormatter, album: AlbumResponseDto) =
     onAction: () => handleToggleAlbumPin(album),
   };
 
-  return { AddUsers, CreateSharedLink, Delete, Download, Edit, Leave, Options, Share, Pin };
+  return { AddUsers, CreateSharedLink, Delete, Dissolve, Download, Edit, Leave, Options, Share, Pin };
 };
 
 export const getAlbumAssetActions = ($t: MessageFormatter, album: AlbumResponseDto, asset: { id: string }) => {
@@ -160,9 +169,17 @@ export const getAlbumAssetsActions = ($t: MessageFormatter, album: AlbumResponse
   return { AddAssets, Upload };
 };
 
+const getAlbumListRoute = (album: AlbumResponseDto) => {
+  if (isEventAlbum(album)) {
+    return Route.events();
+  }
+
+  return isMainAlbum(album) ? Route.mainAlbums() : Route.albums();
+};
+
 const leaveAlbumPage = (album: AlbumResponseDto) => {
   if (page.params.albumId === album.id) {
-    void goto(Route.albums());
+    void goto(getAlbumListRoute(album));
   }
 };
 
@@ -236,10 +253,27 @@ export const handleDeleteAlbum = async (album: AlbumResponseDto, options?: { pro
       ),
     [{ id: album.id }],
     {
-      confirm: prompt && { prompt: `${confirmation} ${description}` },
+      confirm: prompt && {
+        prompt: `${confirmation} ${description}`,
+        ...(isMainAlbum(album) && { title: $t('delete_main_album'), confirmText: $t('delete') }),
+      },
       onSuccess: () => leaveAlbumPage(album),
     },
   );
+};
+
+export const handleDissolveAlbum = async (album: AlbumResponseDto) => {
+  const $t = await getFormatter();
+
+  await executeMutation(() => dissolveAlbumMutation(), [{ id: album.id }], {
+    confirm: {
+      title: $t('dissolve_main_album'),
+      prompt: $t('main_album_dissolve_confirmation', { values: { album: album.albumName } }),
+      confirmText: $t('dissolve'),
+      confirmColor: 'primary',
+    },
+    onSuccess: () => leaveAlbumPage(album),
+  });
 };
 
 export const handleDownloadAlbum = async (album: AlbumResponseDto) => {

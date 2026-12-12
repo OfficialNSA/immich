@@ -13,8 +13,6 @@ export const INBOX_FOLDER = 'staging';
 
 export const ROOT_FOLDER = '.';
 
-const INBOX_ALBUM_NAME = 'Inbox';
-
 const ROOT_ALBUM_NAME = 'Bibliothek';
 
 export type EventInfo = { date: string; name: string };
@@ -54,10 +52,6 @@ export const describeMainFolder = (folderPath: string): MainFolder => {
     return { folderPath, albumName: ROOT_ALBUM_NAME, event: null };
   }
 
-  if (folderPath === INBOX_FOLDER) {
-    return { folderPath, albumName: INBOX_ALBUM_NAME, event: null };
-  }
-
   const event = parseEventFolder(folderPath);
   if (event) {
     return { folderPath, albumName: path.posix.basename(folderPath), event };
@@ -72,7 +66,7 @@ export const getMainFolderPaths = (folderPath: string): string[] => {
   }
 
   const segments = folderPath.split('/');
-  const paths = segments[0] === INBOX_FOLDER || segments.length === 1 ? [segments[0]] : [];
+  const paths = segments.length === 1 ? [segments[0]] : [];
   for (let depth = 2; depth <= segments.length; depth++) {
     paths.push(segments.slice(0, depth).join('/'));
   }
@@ -80,9 +74,22 @@ export const getMainFolderPaths = (folderPath: string): string[] => {
   return paths;
 };
 
+const isInboxFolder = (folderPath: string) => folderPath.split('/', 1)[0] === INBOX_FOLDER;
+
+const isOutsideRoot = (folderPath: string) => folderPath.startsWith('..') || path.isAbsolute(folderPath);
+
+export const isLibraryTreeFile = (root: string, filePath: string, storageLabels: Set<string>) => {
+  const folderPath = toFolderPath(root, path.dirname(filePath));
+  return !isOutsideRoot(folderPath) && !isUserManagedFolder(folderPath, storageLabels);
+};
+
+export const isMainFolderPath = (folderPath: string, storageLabels: Set<string>) =>
+  folderPath === ROOT_FOLDER ||
+  (!isOutsideRoot(folderPath) && !isInboxFolder(folderPath) && !isUserManagedFolder(folderPath, storageLabels));
+
 export const getMainFolders = (root: string, originalPath: string, storageLabels: Set<string>): MainFolder[] => {
   const folderPath = toFolderPath(root, path.dirname(originalPath));
-  if (folderPath.startsWith('..') || isUserManagedFolder(folderPath, storageLabels)) {
+  if (!isMainFolderPath(folderPath, storageLabels)) {
     return [];
   }
 
@@ -108,4 +115,17 @@ export const buildRenamedFolder = (folderPath: string, name: string): MainFolder
   }
 
   return describeMainFolder(`${path.posix.dirname(folderPath)}/${cleanName}`);
+};
+
+export const toSortFolder = (folderPath: string, storageLabels: Set<string>): MainFolder | null => {
+  const segments = folderPath
+    .split('/')
+    .map((segment) => cleanFolderName(segment))
+    .filter((segment) => segment.length > 0);
+  if (segments.length === 0) {
+    return null;
+  }
+
+  const cleanPath = segments.join('/');
+  return isMainFolderPath(cleanPath, storageLabels) ? describeMainFolder(cleanPath) : null;
 };

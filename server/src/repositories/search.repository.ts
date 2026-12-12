@@ -29,6 +29,7 @@ import {
 } from 'src/utils/database.js';
 import { paginationHelper, type CursorPaginationOptions } from 'src/utils/pagination.js';
 import { MetadataCursor, SmartCursor } from 'src/utils/search-cursor.js';
+import { fuseRankings } from 'src/utils/search-fusion.js';
 
 export interface SearchAssetIdOptions {
   checksum?: Buffer;
@@ -215,6 +216,10 @@ export interface GetCameraLensModelsOptions {
   model?: string;
 }
 
+const MAX_CAPTION_DISTANCE = 0.2;
+
+const MIN_FUSION_CANDIDATES = 100;
+
 const searchOrderColumns = {
   [SearchOrderField.FileCreatedAt]: { column: 'asset.fileCreatedAt', exif: false },
   [SearchOrderField.LocalDateTime]: { column: 'asset.localDateTime', exif: false },
@@ -341,6 +346,62 @@ export class SearchRepository {
         .limit(pagination.size + 1)
         .offset((pagination.page - 1) * pagination.size)
         .execute();
+      return paginationHelper(items, pagination.size);
+    });
+  }
+
+  @GenerateSql({
+    params: [
+      { page: 1, size: 200 },
+      {
+        embedding: DummyValue.VECTOR,
+        captionEmbedding: DummyValue.VECTOR,
+        userIds: [DummyValue.UUID],
+      },
+    ],
+  })
+  searchSmartWithCaptions(
+    pagination: SearchPaginationOptions,
+    options: SmartSearchOptions & { captionEmbedding: string; maxCaptionDistance?: number },
+  ) {
+    const { captionEmbedding, maxCaptionDistance = MAX_CAPTION_DISTANCE, ...searchOptions } = options;
+    const candidates = Math.max(MIN_FUSION_CANDIDATES, pagination.page * pagination.size + 1);
+    return this.db.transaction().execute(async (trx) => {
+      await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Clip])}`.execute(trx);
+      const clipDistance = sql`smart_search.embedding <=> ${searchOptions.embedding}`;
+      const captionDistance = sql<number>`caption_search.embedding <=> ${captionEmbedding}`;
+      const [clip, captions] = await Promise.all([
+        searchAssetBuilderLegacy(trx, searchOptions)
+          .select('asset.id')
+          .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
+          .orderBy(clipDistance)
+          .limit(candidates)
+          .execute(),
+        searchAssetBuilderLegacy(trx, searchOptions)
+          .select('asset.id')
+          .select(captionDistance.as('distance'))
+          .innerJoin('caption_search', 'asset.id', 'caption_search.assetId')
+          .orderBy(captionDistance)
+          .limit(candidates)
+          .execute(),
+      ]);
+
+      const ranked = fuseRankings([
+        clip.map(({ id }) => id),
+        captions.filter(({ distance }) => distance <= maxCaptionDistance).map(({ id }) => id),
+      ]);
+      const offset = (pagination.page - 1) * pagination.size;
+      const pageIds = ranked.slice(offset, offset + pagination.size + 1);
+      if (pageIds.length === 0) {
+        return paginationHelper([], pagination.size);
+      }
+
+      const rows = await searchAssetBuilderLegacy(trx, searchOptions)
+        .select(columns.searchAsset)
+        .where('asset.id', '=', anyUuid(pageIds))
+        .execute();
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const items = pageIds.map((id) => byId.get(id)).filter((row) => row !== undefined);
       return paginationHelper(items, pagination.size);
     });
   }

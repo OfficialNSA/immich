@@ -329,6 +329,34 @@ describe(PersonService.name, () => {
       expect(mocks.access.person.checkAccess).toHaveBeenCalledWith(auth.user.id, new Set(ids), PERSON_WRITE_ROLES);
     });
 
+    it('should notify about a name change', async () => {
+      const auth = AuthFactory.create();
+      const person = PersonFactory.create({ ownerId: auth.user.id, name: 'Samira' });
+
+      mocks.access.person.checkAccess.mockResolvedValue(
+        new Set([{ personGroupId: person.personGroupId, ownerId: auth.user.id }]),
+      );
+      mocks.person.update.mockResolvedValue(person);
+
+      await sut.update(auth, person.personGroupId, { name: 'Samira' });
+
+      expect(mocks.event.emit).toHaveBeenCalledWith('PersonNameChange', { personGroupId: person.personGroupId });
+    });
+
+    it('should not notify about a name change when only the favorite changed', async () => {
+      const auth = AuthFactory.create();
+      const person = PersonFactory.create({ ownerId: auth.user.id });
+
+      mocks.access.person.checkAccess.mockResolvedValue(
+        new Set([{ personGroupId: person.personGroupId, ownerId: auth.user.id }]),
+      );
+      mocks.person.update.mockResolvedValue(person);
+
+      await sut.update(auth, person.personGroupId, { isFavorite: true });
+
+      expect(mocks.event.emit).not.toHaveBeenCalledWith('PersonNameChange', expect.anything());
+    });
+
     it("should update another user's person when userId is provided", async () => {
       const auth = AuthFactory.create();
       const person = PersonFactory.create({ name: 'Person 1' });

@@ -61,6 +61,24 @@ describe(FolderSyncService.name, () => {
     });
   });
 
+  describe('onAssetRestoreAll', () => {
+    it('should bring back the main albums of restored photos', async () => {
+      mocks.asset.getMainAlbumMemberships.mockResolvedValue([]);
+
+      await sut.onAssetRestoreAll({ assetIds: ['asset-1'], userId: userStub.admin.id });
+
+      expect(mocks.asset.getMainAlbumMemberships).toHaveBeenCalledWith(['asset-1']);
+    });
+
+    it('should skip when there is no admin', async () => {
+      mocks.user.getAdmin.mockResolvedValue(void 0);
+
+      await sut.onAssetRestoreAll({ assetIds: ['asset-1'], userId: userStub.admin.id });
+
+      expect(mocks.asset.getMainAlbumMemberships).not.toHaveBeenCalled();
+    });
+  });
+
   describe('handleSyncFiles', () => {
     it('should skip when there is no admin', async () => {
       mocks.user.getAdmin.mockResolvedValue(void 0);
@@ -255,7 +273,7 @@ describe(FolderSyncService.name, () => {
       expect(mocks.album.removeAssetIds).toHaveBeenCalledWith('album-1', ['asset-1']);
     });
 
-    it('should move an asset from its event into the inbox album', async () => {
+    it('should remove an asset that moved from its event into the staging folder', async () => {
       const newPath = `${root}/staging/Camera/P1040320.JPG`;
       mocks.storage.stat.mockResolvedValue(fileStats);
       mocks.asset.getForFolderSync.mockResolvedValue({
@@ -273,21 +291,21 @@ describe(FolderSyncService.name, () => {
         }),
       ]);
 
-      mocks.album.getByFolderPath.mockResolvedValue(void 0);
-      mocks.album.create.mockImplementation((album) => Promise.resolve({ id: album.folderPath } as any));
-
       await sut.handleSyncFiles({ paths: [newPath] });
 
-      expect(mocks.album.create).toHaveBeenCalledWith(
-        { albumName: 'Inbox', folderPath: 'staging', order: AssetOrder.Asc },
-        [],
-        [{ userId: userStub.admin.id, role: AlbumUserRole.Owner }],
-        userStub.admin.id,
-      );
-      expect(mocks.album.updateFolder).not.toHaveBeenCalled();
-      expect(mocks.album.addAssetIds).toHaveBeenCalledWith('staging', ['asset-1']);
-      expect(mocks.album.addAssetIds).toHaveBeenCalledWith('staging/Camera', ['asset-1']);
+      expect(mocks.album.create).not.toHaveBeenCalled();
+      expect(mocks.album.addAssetIds).not.toHaveBeenCalled();
       expect(mocks.album.removeAssetIds).toHaveBeenCalledWith('album-1', ['asset-1']);
+    });
+
+    it('should skip ignored files', async () => {
+      const ignoredPath = `${root}/admin/2025/01/01/IMG_1.jpg`;
+      mocks.review.getIgnoredFiles.mockResolvedValue([ignoredPath]);
+
+      await sut.handleSyncFiles({ paths: [ignoredPath] });
+
+      expect(mocks.storage.stat).not.toHaveBeenCalled();
+      expect(mocks.asset.getForFolderSync).not.toHaveBeenCalled();
     });
 
     it('should add an asset in a nested folder to every parent album', async () => {

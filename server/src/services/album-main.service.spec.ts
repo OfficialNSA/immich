@@ -339,7 +339,7 @@ describe('AlbumService main albums', () => {
   });
 
   describe('removeAssets', () => {
-    it('should move the files to the inbox', async () => {
+    it('should move the files to the staging folder', async () => {
       const album = newEvent();
       const asset = newAsset(`${root}/${eventFolder}/IMG_1.jpg`);
       const newPath = `${root}/staging/IMG_1.jpg`;
@@ -349,7 +349,6 @@ describe('AlbumService main albums', () => {
       mocks.album.getAssetIds.mockResolvedValue(new Set([asset.id]));
       mocks.assetJob.getForStorageTemplateJob.mockResolvedValue(getForStorageTemplate(asset));
       mocks.storage.checkFileExists.mockResolvedValueOnce(false).mockResolvedValue(true);
-      mocks.album.getByFolderPath.mockResolvedValue({ id: 'inbox', albumName: 'Inbox', folderPath: 'staging' });
       mocks.asset.getMainAlbumMemberships.mockResolvedValue([
         {
           id: asset.id,
@@ -366,17 +365,69 @@ describe('AlbumService main albums', () => {
 
       expect(moveFile).toHaveBeenCalledWith(expect.objectContaining({ oldPath: asset.originalPath, newPath }));
       expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(album.id, [asset.id]);
-      expect(mocks.album.addAssetIds).toHaveBeenCalledWith('inbox', [asset.id]);
+      expect(mocks.album.addAssetIds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('dissolve', () => {
+    const folder = `${root}/${eventFolder}`;
+
+    const mockFreeTarget = () => {
+      let isTargetChecked = false;
+      mocks.storage.checkFileExists.mockImplementation((file) => {
+        if (file === folder) {
+          return Promise.resolve(false);
+        }
+        if (!isTargetChecked) {
+          isTargetChecked = true;
+          return Promise.resolve(false);
+        }
+        return Promise.resolve(true);
+      });
+    };
+
+    it('should move the photos to review and delete the album and its folder', async () => {
+      const album = newEvent();
+      const asset = newAsset(`${folder}/IMG_1.jpg`);
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAllAssetIds.mockResolvedValue([asset.id]);
+      mocks.assetJob.getForStorageTemplateJob.mockResolvedValue(getForStorageTemplate(asset));
+      mocks.asset.getMainAlbumMemberships.mockResolvedValue([]);
+      mockFreeTarget();
+
+      await sut.dissolve(auth, album.id);
+
+      expect(moveFile).toHaveBeenCalledWith(
+        expect.objectContaining({ oldPath: asset.originalPath, newPath: `${root}/staging/IMG_1.jpg` }),
+      );
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledWith(folder, true);
+      expect(mocks.album.delete).toHaveBeenCalledWith(album.id);
     });
 
-    it('should refuse to remove photos from the inbox', async () => {
-      const album = AlbumFactory.from({ folderPath: 'staging', albumName: 'Inbox' }).owner(admin).build();
+    it('should keep the album when a photo cannot be moved', async () => {
+      const album = newEvent();
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAllAssetIds.mockResolvedValue(['asset-1']);
+
+      await expect(sut.dissolve(auth, album.id)).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(mocks.storage.removeEmptyDirs).not.toHaveBeenCalled();
+      expect(mocks.album.delete).not.toHaveBeenCalled();
+    });
+
+    it('should only dissolve main albums', async () => {
+      const album = AlbumFactory.from().owner(admin).build();
       mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
       mocks.album.getById.mockResolvedValue(getForAlbum(album));
 
-      await expect(sut.removeAssets(auth, album.id, { ids: ['asset-1'] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(sut.dissolve(auth, album.id)).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(moveFile).not.toHaveBeenCalled();
+      expect(mocks.album.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -395,7 +446,25 @@ describe('AlbumService main albums', () => {
         status: AssetStatus.Trashed,
       });
       expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', { assetIds: ['asset-1'], userId: admin.id });
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledWith(`${root}/${eventFolder}`, true);
       expect(mocks.album.delete).toHaveBeenCalledWith(album.id);
+    });
+
+    it('should delete the photos right away when the trash is disabled', async () => {
+      const album = newEvent();
+      mocks.systemMetadata.get.mockResolvedValue({ trash: { enabled: false } });
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAllAssetIds.mockResolvedValue(['asset-1']);
+
+      await sut.delete(auth, album.id);
+
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset-1'], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Deleted,
+      });
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetDeleteAll', { assetIds: ['asset-1'], userId: admin.id });
     });
 
     it('should delete the albums of subfolders', async () => {

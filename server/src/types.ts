@@ -418,6 +418,12 @@ export type JobItem =
   // OCR
   | { name: JobName.OcrQueueAll; data: IBaseJob }
   | { name: JobName.Ocr; data: IEntityJob }
+  | { name: JobName.CaptionQueueAll; data: IBaseJob }
+  | { name: JobName.Caption; data: IEntityJob }
+  | { name: JobName.CaptionSearchQueueAll; data?: { personGroupId?: string } }
+  | { name: JobName.CaptionSearch; data: IEntityJob }
+  | { name: JobName.CalendarSyncQueueAll; data?: IBaseJob }
+  | { name: JobName.CalendarSync; data: IEntityJob }
 
   // Workflow
   | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string; trigger: WorkflowTrigger } }

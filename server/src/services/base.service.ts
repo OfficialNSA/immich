@@ -19,6 +19,8 @@ import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
+import { CalendarRepository } from 'src/repositories/calendar.repository.js';
+import { CaptionRepository } from 'src/repositories/caption.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CronRepository } from 'src/repositories/cron.repository.js';
@@ -47,7 +49,9 @@ import { PersonUserRepository } from 'src/repositories/person-user.repository.js
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { QueueHistoryRepository } from 'src/repositories/queue-history.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { ReviewRepository } from 'src/repositories/review.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { ServerInfoRepository } from 'src/repositories/server-info.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
@@ -107,6 +111,9 @@ export const BASE_SERVICE_DEPENDENCIES = [
   IntegrityRepository,
   JobRepository,
   LibraryRepository,
+  CalendarRepository,
+  ReviewRepository,
+  CaptionRepository,
   MachineLearningRepository,
   MapRepository,
   MediaRepository,
@@ -122,6 +129,7 @@ export const BASE_SERVICE_DEPENDENCIES = [
   PersonUserRepository,
   PluginRepository,
   ProcessRepository,
+  QueueHistoryRepository,
   ResourceRepository,
   SearchRepository,
   ServerInfoRepository,
@@ -175,6 +183,9 @@ export class BaseService {
     protected integrityRepository: IntegrityRepository,
     protected jobRepository: JobRepository,
     protected libraryRepository: LibraryRepository,
+    protected calendarRepository: CalendarRepository,
+    protected reviewRepository: ReviewRepository,
+    protected captionRepository: CaptionRepository,
     protected machineLearningRepository: MachineLearningRepository,
     protected mapRepository: MapRepository,
     protected mediaRepository: MediaRepository,
@@ -190,6 +201,7 @@ export class BaseService {
     protected personUserRepository: PersonUserRepository,
     protected pluginRepository: PluginRepository,
     protected processRepository: ProcessRepository,
+    protected queueHistoryRepository: QueueHistoryRepository,
     protected resourceRepository: ResourceRepository,
     protected searchRepository: SearchRepository,
     protected serverInfoRepository: ServerInfoRepository,
@@ -252,6 +264,9 @@ export class BaseService {
       ctx.integrityRepository,
       ctx.jobRepository,
       ctx.libraryRepository,
+      ctx.calendarRepository,
+      ctx.reviewRepository,
+      ctx.captionRepository,
       ctx.machineLearningRepository,
       ctx.mapRepository,
       ctx.mediaRepository,
@@ -267,6 +282,7 @@ export class BaseService {
       ctx.personUserRepository,
       ctx.pluginRepository,
       ctx.processRepository,
+      ctx.queueHistoryRepository,
       ctx.resourceRepository,
       ctx.searchRepository,
       ctx.serverInfoRepository,

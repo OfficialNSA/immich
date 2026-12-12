@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import path from 'node:path';
 import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
-import { StorageCore } from 'src/cores/storage.core.js';
 import {
   AddUsersDto,
   AlbumResponseDto,
@@ -18,22 +17,14 @@ import {
 import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
-import {
-  AlbumUserRole,
-  AssetFileType,
-  AssetOrder,
-  AssetPathType,
-  AssetStatus,
-  DatabaseLock,
-  Permission,
-} from 'src/enum.js';
+import { AlbumUserRole, AssetOrder, AssetStatus, DatabaseLock, Permission } from 'src/enum.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import type { StorageAsset } from 'src/types.js';
-import { addAssets, getAssetFile, removeAssets } from 'src/utils/asset.util.js';
+import { addAssets, removeAssets } from 'src/utils/asset.util.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import { MainAlbumReconciler } from 'src/utils/main-album-reconciler.js';
+import { MainFolderFiles } from 'src/utils/main-folder-files.js';
 import {
   INBOX_FOLDER,
   MainFolder,
@@ -209,11 +200,62 @@ export class AlbumService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AlbumDelete, ids: [id] });
     const album = await this.findOrFail(id, auth.user.id);
 
-    const subfolderAlbums = album.folderPath ? await this.albumRepository.getSubfolderAlbums(album.folderPath) : [];
     if (album.folderPath) {
       await this.trashMainAlbumAssets(auth, id);
+      await this.removeMainFolderIfEmpty(album.folderPath);
     }
 
+    await this.deleteAlbumWithSubfolders(album);
+  }
+
+  async dissolve(auth: AuthDto, id: string): Promise<void> {
+    await this.requireAccess({ auth, permission: Permission.AlbumDelete, ids: [id] });
+    const album = await this.findOrFail(id, auth.user.id);
+    if (!album.folderPath) {
+      throw new BadRequestException('Only main albums can be dissolved');
+    }
+
+    const assetIds = await this.albumRepository.getAllAssetIds(id);
+    const allowedIds = [...(await this.checkAccess({ auth, permission: Permission.AssetUpdate, ids: assetIds }))];
+    const admin = await this.userRepository.getAdmin();
+    const staging = path.join(getFolderSyncRoot(), INBOX_FOLDER);
+    const movedIds = await this.placeAssets(allowedIds, admin?.id, staging);
+    if (admin && movedIds.length > 0) {
+      await this.reconcileMainAlbums(admin.id, movedIds);
+    }
+
+    const remaining = assetIds.length - movedIds.length;
+    if (remaining > 0) {
+      throw new BadRequestException(`${remaining} asset(s) could not be moved out of the main album`);
+    }
+
+    await this.removeMainFolderIfEmpty(album.folderPath);
+    await this.deleteAlbumWithSubfolders(album);
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+    });
+  }
+
+  private async removeMainFolderIfEmpty(folderPath: string) {
+    const folder = path.join(getFolderSyncRoot(), folderPath);
+    try {
+      await this.storageRepository.removeEmptyDirs(folder, true);
+    } catch (error) {
+      this.logger.warn(`Unable to remove folder ${folder}: ${error}`);
+      return;
+    }
+
+    if (await this.storageRepository.checkFileExists(folder)) {
+      this.logger.warn(`Folder ${folder} still contains files and was kept`);
+    } else {
+      this.logger.log(`Removed folder ${folder}`);
+    }
+  }
+
+  private async deleteAlbumWithSubfolders(album: Awaited<ReturnType<AlbumService['findOrFail']>>) {
+    const { id } = album;
+    const subfolderAlbums = album.folderPath ? await this.albumRepository.getSubfolderAlbums(album.folderPath) : [];
     for (const subfolderAlbum of subfolderAlbums) {
       await this.albumRepository.delete(subfolderAlbum.id);
     }
@@ -570,12 +612,51 @@ export class AlbumService extends BaseService {
       return;
     }
 
-    await this.assetRepository.updateAll(allowedIds, { deletedAt: new Date(), status: AssetStatus.Trashed });
+    const { trash } = await this.getConfig({ withCache: true });
+    const isForce = !trash.enabled;
+    await this.assetRepository.updateAll(allowedIds, {
+      deletedAt: new Date(),
+      status: isForce ? AssetStatus.Deleted : AssetStatus.Trashed,
+    });
     this.resourceRepository.send({
       userIds: [auth.user.id],
       changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
     });
-    await this.eventRepository.emit('AssetTrashAll', { assetIds: allowedIds, userId: auth.user.id });
+    await this.eventRepository.emit(isForce ? 'AssetDeleteAll' : 'AssetTrashAll', {
+      assetIds: allowedIds,
+      userId: auth.user.id,
+    });
+  }
+
+  private createMainFolderFiles() {
+    return new MainFolderFiles({
+      assetRepository: this.assetRepository,
+      assetJobRepository: this.assetJobRepository,
+      cryptoRepository: this.cryptoRepository,
+      jobRepository: this.jobRepository,
+      reviewRepository: this.reviewRepository,
+      storageRepository: this.storageRepository,
+      userRepository: this.userRepository,
+      storageCore: this.storageCore,
+      logger: this.logger,
+    });
+  }
+
+  private async placeAssets(ids: Iterable<string>, ownerId: string | undefined, folder: string) {
+    const placedIds: string[] = [];
+    if (!ownerId) {
+      return placedIds;
+    }
+
+    const files = this.createMainFolderFiles();
+    for (const id of ids) {
+      const placedId = await files.place(id, ownerId, folder);
+      if (placedId) {
+        placedIds.push(placedId);
+      }
+    }
+
+    return placedIds;
   }
 
   private async reconcileMainAlbums(ownerId: string, assetIds: string[]) {
@@ -602,12 +683,7 @@ export class AlbumService extends BaseService {
     const allowedIds = await this.checkAccess({ auth, permission: Permission.AssetUpdate, ids });
     const admin = await this.userRepository.getAdmin();
     const folder = path.join(getFolderSyncRoot(), album.folderPath!);
-    const movedIds: string[] = [];
-    for (const id of allowedIds) {
-      if (await this.moveAssetToFolder(id, admin?.id, folder)) {
-        movedIds.push(id);
-      }
-    }
+    const movedIds = await this.placeAssets(allowedIds, admin?.id, folder);
 
     if (admin && movedIds.length > 0) {
       await this.reconcileMainAlbums(admin.id, movedIds);
@@ -627,20 +703,11 @@ export class AlbumService extends BaseService {
     album: MapAlbumDto,
     ids: string[],
   ): Promise<BulkIdResponseDto[]> {
-    if (album.folderPath === INBOX_FOLDER) {
-      throw new BadRequestException('Photos cannot be removed from the inbox');
-    }
-
     const allowedIds = await this.checkAccess({ auth, permission: Permission.AssetUpdate, ids });
     const memberIds = await this.albumRepository.getAssetIds(album.id, [...allowedIds]);
     const admin = await this.userRepository.getAdmin();
     const inbox = path.join(getFolderSyncRoot(), INBOX_FOLDER);
-    const movedIds: string[] = [];
-    for (const id of memberIds) {
-      if (await this.moveAssetToFolder(id, admin?.id, inbox)) {
-        movedIds.push(id);
-      }
-    }
+    const movedIds = await this.placeAssets(memberIds, admin?.id, inbox);
 
     if (admin && movedIds.length > 0) {
       await this.reconcileMainAlbums(admin.id, movedIds);
@@ -687,74 +754,6 @@ export class AlbumService extends BaseService {
     });
     const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
     await this.eventRepository.emit('AlbumUpdate', { id: album.id, userIds, recipientIds });
-  }
-
-  private async moveAssetToFolder(id: string, ownerId: string | undefined, folder: string): Promise<boolean> {
-    const asset = await this.assetJobRepository.getForStorageTemplateJob(id);
-    if (!asset || asset.isExternal || asset.ownerId !== ownerId) {
-      return false;
-    }
-
-    if (!(await this.moveAssetFile(asset, folder))) {
-      return false;
-    }
-
-    if (asset.livePhotoVideoId) {
-      const motion = await this.assetJobRepository.getForStorageTemplateJob(asset.livePhotoVideoId, {
-        includeHidden: true,
-      });
-      if (motion && !motion.isExternal && !StorageCore.isAndroidMotionPath(motion.originalPath)) {
-        await this.moveAssetFile(motion, folder);
-      }
-    }
-
-    return true;
-  }
-
-  private async moveAssetFile(asset: StorageAsset, folder: string): Promise<boolean> {
-    if (path.dirname(asset.originalPath) === folder) {
-      return true;
-    }
-
-    if (!asset.fileSizeInByte) {
-      this.logger.warn(`Asset ${asset.id} has no file size yet, not moving it to ${folder}`);
-      return false;
-    }
-
-    const newPath = await this.getAvailablePath(folder, path.basename(asset.originalPath));
-    await this.storageCore.moveFile({
-      entityId: asset.id,
-      pathType: AssetPathType.Original,
-      oldPath: asset.originalPath,
-      newPath,
-      assetInfo: { sizeInBytes: asset.fileSizeInByte, checksum: asset.checksum },
-    });
-
-    if (!(await this.storageRepository.checkFileExists(newPath))) {
-      return false;
-    }
-
-    const sidecarPath = getAssetFile(asset.files, AssetFileType.Sidecar, { isEdited: false })?.path;
-    if (sidecarPath) {
-      await this.storageCore.moveFile({
-        entityId: asset.id,
-        pathType: AssetFileType.Sidecar,
-        oldPath: sidecarPath,
-        newPath: `${newPath}.xmp`,
-      });
-    }
-
-    return true;
-  }
-
-  private async getAvailablePath(folder: string, filename: string) {
-    const { name, ext } = path.parse(filename);
-    let candidate = path.join(folder, filename);
-    for (let count = 1; await this.storageRepository.checkFileExists(candidate); count++) {
-      candidate = path.join(folder, `${name}+${count}${ext}`);
-    }
-
-    return candidate;
   }
 
   private findOrFail(id: string, authUserId: string) {

@@ -1,7 +1,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
-import { JobsOptions, Queue, Worker } from 'bullmq';
+import { Job, JobsOptions, Queue, Worker } from 'bullmq';
 import { setTimeout } from 'node:timers/promises';
 import { JOBS_CLEAN_BATCH_SIZE } from 'src/constants.js';
 import { JobConfig } from 'src/decorators.js';
@@ -11,6 +11,7 @@ import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { JobCounts, JobItem, JobOf } from 'src/types.js';
+import { JobCancelledError, raceJobCancellation, runInJobContext, throwIfJobCancelled } from 'src/utils/job-context.js';
 import { ImmichStartupError, getKeyByValue, getMethodNames } from 'src/utils/misc.js';
 
 type JobMapItem = {
@@ -21,6 +22,8 @@ type JobMapItem = {
 };
 
 const WORKER_WATCH_INTERVAL_MS = 30_000;
+const MAX_JOB_LOG_LINES = 200;
+export const JOB_CANCELLED_REASON = 'Cancelled by user';
 
 @Injectable()
 export class JobRepository {
@@ -92,12 +95,62 @@ export class JobRepository {
     const { bull } = this.configRepository.getEnv();
     for (const queueName of Object.values(QueueName)) {
       this.logger.debug(`Starting worker for queue: ${queueName}`);
-      this.workers[queueName] = new Worker(
-        queueName,
-        (job) => this.eventRepository.emit('JobRun', queueName, job as JobItem),
-        { ...bull.config, concurrency: 1, name: ImmichWorker.Microservices },
-      );
+      this.workers[queueName] = new Worker(queueName, (job, _token, signal) => this.process(queueName, job, signal), {
+        ...bull.config,
+        concurrency: 1,
+        name: ImmichWorker.Microservices,
+      });
     }
+  }
+
+  private process(queueName: QueueName, job: Job, signal?: AbortSignal) {
+    let lines = 0;
+    const context = {
+      signal: signal ?? new AbortController().signal,
+      log: (line: string) => {
+        lines++;
+        if (lines <= MAX_JOB_LOG_LINES) {
+          void job.log(line).catch(() => {});
+        }
+      },
+    };
+
+    return runInJobContext(context, () => this.eventRepository.emit('JobRun', queueName, job as JobItem));
+  }
+
+  cancelJob(queueName: QueueName, jobId: string) {
+    return this.workers[queueName]?.cancelJob(jobId, JOB_CANCELLED_REASON) ?? false;
+  }
+
+  async getActiveJobIds(name: QueueName, jobIds?: string[]) {
+    const jobs = await this.getQueue(name).getJobs(['active'], 0, -1);
+    const ids = jobs.map((job) => job.id).filter((id): id is string => !!id);
+    return jobIds ? ids.filter((id) => jobIds.includes(id)) : ids;
+  }
+
+  async forceFailJobs(name: QueueName, jobIds: string[]) {
+    const queue = this.getQueue(name);
+    let count = 0;
+    for (const jobId of jobIds) {
+      const job = await queue.getJob(jobId);
+      if (!job || !(await job.isActive())) {
+        continue;
+      }
+
+      try {
+        await job.moveToFailed(new JobCancelledError(JOB_CANCELLED_REASON), '0', false);
+        count++;
+      } catch (error) {
+        this.logger.warn(`Unable to force cancel job ${jobId} in ${name}`, error);
+      }
+    }
+
+    return count;
+  }
+
+  async getJobLogs(name: QueueName, jobId: string) {
+    const { logs } = await this.getQueue(name).getJobLogs(jobId, 0, -1, true);
+    return logs;
   }
 
   watchWorkers() {
@@ -142,7 +195,7 @@ export class JobRepository {
       return JobStatus.Skipped;
     }
 
-    return item.handler(data);
+    return raceJobCancellation(item.handler(data));
   }
 
   setConcurrency(queueName: QueueName, concurrency: number) {
@@ -248,6 +301,7 @@ export class JobRepository {
     let pending = await getPending();
 
     while (pending.length > 0) {
+      throwIfJobCancelled();
       this.logger.verbose(`Waiting for ${pending[0]} queue to stop...`);
       await setTimeout(1000);
       pending = await getPending();
@@ -255,11 +309,25 @@ export class JobRepository {
   }
 
   async searchJobs(name: QueueName, dto: QueueJobSearchDto): Promise<QueueJobResponseDto[]> {
-    const jobs = await this.getQueue(name).getJobs(dto.status ?? Object.values(QueueJobStatus), 0, 1000);
-    return jobs.map((job) => {
-      const { id, name, timestamp, data } = job;
-      return { id, name: name as JobName, timestamp, data };
-    });
+    const queue = this.getQueue(name);
+    const results = await Promise.all(
+      (dto.status ?? Object.values(QueueJobStatus)).map(async (status) => {
+        const jobs = await queue.getJobs([status], 0, (dto.limit ?? 1000) - 1, false);
+        return jobs.map((job) => ({
+          id: job.id,
+          name: job.name as JobName,
+          timestamp: job.timestamp,
+          data: job.data,
+          status,
+          processedOn: job.processedOn,
+          finishedOn: job.finishedOn,
+          failedReason: job.failedReason || undefined,
+          stacktrace: job.stacktrace?.length ? job.stacktrace : undefined,
+        }));
+      }),
+    );
+
+    return results.flat();
   }
 
   private getJobOptions(item: JobItem): JobsOptions | null {

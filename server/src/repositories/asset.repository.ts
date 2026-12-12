@@ -52,6 +52,7 @@ import {
   withLibrary,
   withOwner,
   withSmartSearch,
+  withSortedFilter,
   withTagId,
   withTags,
 } from 'src/utils/database.js';
@@ -94,6 +95,7 @@ interface AssetBuilderOptions {
   visibility?: AssetVisibility;
   withCoordinates?: boolean;
   hasCoordinates?: boolean;
+  isSorted?: boolean;
   bbox?: BoundingBox;
 }
 
@@ -812,7 +814,8 @@ export class AssetRepository {
             qb.where('asset.duplicateId', options.isDuplicate ? 'is not' : 'is', null),
           )
           .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
-          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!)),
+          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
+          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!)),
       )
       .selectFrom('asset')
       .select(sql<string>`("timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'))
@@ -906,6 +909,7 @@ export class AssetRepository {
           )
           .$if(options.isFavorite !== undefined, (qb) => qb.where('asset.isFavorite', '=', options.isFavorite!))
           .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
+          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!))
           .$if(!!options.withStacked, (qb) =>
             qb
               .where((eb) =>

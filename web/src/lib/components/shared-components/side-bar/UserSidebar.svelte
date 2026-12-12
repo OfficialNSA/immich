@@ -25,6 +25,8 @@
     mdiImageAlbum,
     mdiImageMultiple,
     mdiImageMultipleOutline,
+    mdiInboxArrowDown,
+    mdiInboxArrowDownOutline,
     mdiLink,
     mdiLock,
     mdiLockOutline,
@@ -46,6 +48,13 @@
 </script>
 
 <Sidebar ariaLabel={$t('primary')}>
+  <NavbarItem
+    title={$t('review')}
+    href={Route.review()}
+    icon={mdiInboxArrowDownOutline}
+    activeIcon={mdiInboxArrowDown}
+  />
+
   <NavbarItem
     title={$t('timeline')}
     href={Route.photos()}

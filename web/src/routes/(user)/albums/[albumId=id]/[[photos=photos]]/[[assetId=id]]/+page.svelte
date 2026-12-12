@@ -504,6 +504,7 @@
                   />
                 {/if}
 
+                <ActionMenuItem action={Actions.Dissolve} />
                 <ActionMenuItem action={Actions.Delete} />
                 <ActionMenuItem action={Actions.Leave} />
               </ButtonContextMenu>

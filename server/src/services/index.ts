@@ -7,6 +7,8 @@ import { AssetMediaService } from 'src/services/asset-media.service.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { AuthAdminService } from 'src/services/auth-admin.service.js';
 import { AuthService } from 'src/services/auth.service.js';
+import { CalendarService } from 'src/services/calendar.service.js';
+import { CaptionService } from 'src/services/caption.service.js';
 import { CliService } from 'src/services/cli.service.js';
 import { ClusterGroupService } from 'src/services/cluster-group.service.js';
 import { DatabaseBackupService } from 'src/services/database-backup.service.js';
@@ -31,7 +33,9 @@ import { PartnerService } from 'src/services/partner.service.js';
 import { PasskeyService } from 'src/services/passkey.service.js';
 import { PersonService } from 'src/services/person.service.js';
 import { PluginService } from 'src/services/plugin.service.js';
+import { QueueHistoryService } from 'src/services/queue-history.service.js';
 import { QueueService } from 'src/services/queue.service.js';
+import { ReviewService } from 'src/services/review.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { ServerService } from 'src/services/server.service.js';
 import { SessionService } from 'src/services/session.service.js';
@@ -76,6 +80,9 @@ export const services = [
   JobService,
   FolderSyncService,
   LibraryService,
+  CalendarService,
+  ReviewService,
+  CaptionService,
   MaintenanceService,
   MapService,
   MediaService,
@@ -89,6 +96,7 @@ export const services = [
   PasskeyService,
   PersonService,
   PluginService,
+  QueueHistoryService,
   QueueService,
   SearchService,
   ServerService,

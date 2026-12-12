@@ -14,6 +14,7 @@ import {
   addUsersToAlbum,
   createAlbum,
   deleteAlbum,
+  dissolveAlbum,
   getAlbumInfo,
   getAlbumMapMarkers,
   getAlbumStatistics,
@@ -120,6 +121,15 @@ const defaultMeta: MutationMeta = {
 
 export const updateAlbumInfoMutation = (meta?: MutationMeta) =>
   asMutation(updateAlbumInfo, { onSuccess: onAlbumChange, meta: meta ?? defaultMeta });
+
+export const dissolveAlbumMutation = () =>
+  asMutation(dissolveAlbum, {
+    onSuccess: (_, [{ id }]) => {
+      queryClient.removeQueries({ queryKey: QueryKeys.album({ id }) });
+      return invalidateAlbums();
+    },
+    meta: { success: { toast: 'main_album_dissolved' }, error: { toast: 'errors.unable_to_dissolve_album' } },
+  });
 
 export const deleteAlbumMutation = (meta?: MutationMeta) =>
   asMutation(deleteAlbum, {

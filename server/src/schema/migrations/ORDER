@@ -113,3 +113,6 @@
 1796389612254-RemoveBackupsBetaConfig
 1796659651844-MarkSetupCompleteForExistingInstances
 1796900000000-AddAlbumFolderPath
+1797072822901-AddReviewTables
+1797079898782-AddCaptionSearch
+1797083266199-AddQueueHistory

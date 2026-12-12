@@ -40,8 +40,7 @@ describe('main folders', () => {
       });
     });
 
-    it('should name the inbox and the root folder', () => {
-      expect(describeMainFolder('staging').albumName).toBe('Inbox');
+    it('should name the root folder', () => {
       expect(describeMainFolder('.').albumName).toBe('Bibliothek');
     });
   });
@@ -54,10 +53,6 @@ describe('main folders', () => {
     it('should only use the year folder for files directly inside it', () => {
       expect(getMainFolderPaths('2026')).toEqual(['2026']);
       expect(getMainFolderPaths('2014/2014-08-05 Camp')).toEqual(['2014/2014-08-05 Camp']);
-    });
-
-    it('should include the inbox for nested inbox folders', () => {
-      expect(getMainFolderPaths('staging/Camera')).toEqual(['staging', 'staging/Camera']);
     });
 
     it('should use the root folder for files at the top', () => {

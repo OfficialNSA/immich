@@ -49,6 +49,8 @@ export class TimelineMonth {
   );
   loader: CancellableTask | undefined;
   isHeightActual: boolean = $state(false);
+  blockStart = -1;
+  blockLabel: { top: number; left: number; width: number } | undefined = $state();
 
   readonly title: string;
   readonly yearMonth: TimelineYearMonth;

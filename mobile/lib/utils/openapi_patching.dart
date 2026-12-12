@@ -83,6 +83,21 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'UserConfigNotificationsDto': {
     'apprise': {'enabled': false},
   },
+  'AdminConfigJobDto': {
+    'caption': {'concurrency': 1},
+  },
+  'AdminConfigMachineLearningDto': {
+    'caption': {'enabled': false, 'modelName': 'Florence-2-base', 'searchModelName': 'multilingual-e5-small'},
+  },
+  'UserConfigMachineLearningDto': {
+    'caption': {'enabled': false},
+  },
+  'QueuesResponseLegacyDto': {
+    'caption': {
+      'jobCounts': {'active': 0, 'completed': 0, 'delayed': 0, 'failed': 0, 'paused': 0, 'waiting': 0},
+      'queueStatus': {'isActive': false, 'isPaused': false},
+    },
+  },
 };
 
 // ignore: unused-code

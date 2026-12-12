@@ -383,6 +383,20 @@ export function withTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagId: stri
   );
 }
 
+export function withSortedFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, isSorted: boolean) {
+  return qb.where((eb) => {
+    const inMainAlbum = eb.exists(
+      eb
+        .selectFrom('album_asset')
+        .innerJoin('album', 'album.id', 'album_asset.albumId')
+        .whereRef('album_asset.assetId', '=', 'asset.id')
+        .where('album.folderPath', 'is not', null)
+        .where('album.deletedAt', 'is', null),
+    );
+    return isSorted ? inMainAlbum : eb.not(inMainAlbum);
+  });
+}
+
 export function withCoordinatesFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, hasCoordinates: boolean) {
   return qb.where((eb) =>
     eb.exists(

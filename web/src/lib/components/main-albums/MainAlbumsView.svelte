@@ -8,7 +8,7 @@
 
   const query = createQuery(() => getAllAlbumsQuery({ isMain: true }));
 
-  const groups = $derived(groupMainAlbums(query.data ?? [], { inbox: $t('inbox'), library: $t('library') }));
+  const groups = $derived(groupMainAlbums(query.data ?? [], { library: $t('library') }));
 </script>
 
 {#if groups.length > 0}

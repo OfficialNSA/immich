@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CalendarManager from '#lib/components/calendars/CalendarManager.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import { OpenQueryParam, QueryParameter } from '#lib/constants.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -9,6 +10,7 @@
     mdiAccountOutline,
     mdiApi,
     mdiBellOutline,
+    mdiCalendarMonthOutline,
     mdiCogOutline,
     mdiDevices,
     mdiDownload,
@@ -54,6 +56,17 @@
 
 <SettingAccordion icon={mdiAccountOutline} key="account" title={$t('account')} subtitle={$t('manage_your_account')}>
   <UserProfileSettings />
+</SettingAccordion>
+
+<SettingAccordion
+  icon={mdiCalendarMonthOutline}
+  key="calendars"
+  title={$t('calendars')}
+  subtitle={$t('calendars_setting_description')}
+>
+  <section class="my-4 sm:ms-8">
+    <CalendarManager />
+  </section>
 </SettingAccordion>
 
 <SettingAccordion

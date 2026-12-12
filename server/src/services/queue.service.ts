@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { setTimeout } from 'node:timers/promises';
 import { OnEvent } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
@@ -11,6 +12,9 @@ import {
 import {
   QueueCommandDto,
   QueueDeleteDto,
+  QueueJobCancelDto,
+  QueueJobCancelResponseDto,
+  QueueJobLogsResponseDto,
   QueueJobResponseDto,
   QueueJobSearchDto,
   QueueResponseDto,
@@ -31,6 +35,9 @@ import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { ConcurrentQueueName, JobItem } from 'src/types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
+
+const CANCEL_GRACE_PERIOD_MS = 5000;
+const CANCEL_POLL_INTERVAL_MS = 250;
 
 const asNightlyTasksCron = (config: SystemConfig) => {
   const [hours, minutes] = config.nightlyTasks.startTime.split(':').map(Number);
@@ -182,6 +189,45 @@ export class QueueService extends BaseService {
     return this.jobRepository.searchJobs(name, dto);
   }
 
+  async getJobLogs(auth: AuthDto, name: QueueName, jobId: string): Promise<QueueJobLogsResponseDto> {
+    const logs = await this.jobRepository.getJobLogs(name, jobId);
+    return { logs };
+  }
+
+  async cancelJobs(auth: AuthDto, name: QueueName, dto: QueueJobCancelDto): Promise<QueueJobCancelResponseDto> {
+    const jobIds = await this.jobRepository.getActiveJobIds(name, dto.jobIds);
+    if (jobIds.length === 0) {
+      return { count: 0 };
+    }
+
+    this.logger.log(`Cancelling ${jobIds.length} active job(s) in ${name}`);
+    this.websocketRepository.serverSend('QueueJobCancel', { queueName: name, jobIds });
+
+    let remaining = jobIds;
+    for (let waited = 0; remaining.length > 0 && waited < CANCEL_GRACE_PERIOD_MS; waited += CANCEL_POLL_INTERVAL_MS) {
+      await setTimeout(CANCEL_POLL_INTERVAL_MS);
+      remaining = await this.jobRepository.getActiveJobIds(name, remaining);
+    }
+
+    if (remaining.length > 0) {
+      this.logger.warn(`Force cancelling ${remaining.length} unresponsive job(s) in ${name}`);
+      await this.jobRepository.forceFailJobs(name, remaining);
+      remaining = await this.jobRepository.getActiveJobIds(name, remaining);
+    }
+
+    await this.sendQueueUpdate(name);
+    return { count: jobIds.length - remaining.length };
+  }
+
+  @OnEvent({ name: 'QueueJobCancel', server: true, workers: [ImmichWorker.Microservices] })
+  onQueueJobCancel({ queueName, jobIds }: ArgOf<'QueueJobCancel'>) {
+    for (const jobId of jobIds) {
+      if (this.jobRepository.cancelJob(queueName, jobId)) {
+        this.logger.log(`Cancelled job ${jobId} in ${queueName}`);
+      }
+    }
+  }
+
   async emptyQueue(auth: AuthDto, name: QueueName, dto: QueueDeleteDto) {
     await this.jobRepository.empty(name);
     if (dto.failed) {
@@ -264,6 +310,10 @@ export class QueueService extends BaseService {
         return this.jobRepository.queue({ name: JobName.OcrQueueAll, data: { force } });
       }
 
+      case QueueName.Caption: {
+        return this.jobRepository.queue({ name: JobName.CaptionQueueAll, data: { force } });
+      }
+
       default: {
         throw new BadRequestException(`Invalid job name: ${name}`);
       }
@@ -299,6 +349,8 @@ export class QueueService extends BaseService {
     if (config.nightlyTasks.generateMemories) {
       jobs.push({ name: JobName.MemoryGenerate });
     }
+
+    jobs.push({ name: JobName.CalendarSyncQueueAll });
 
     if (config.nightlyTasks.syncQuotaUsage) {
       jobs.push({ name: JobName.UserSyncUsage });

@@ -241,6 +241,20 @@ describe(LibraryService.name, () => {
 
       expect(mocks.asset.createAll.mock.calls).toEqual([]);
     });
+
+    it('should not import files that were sorted into the library', async () => {
+      const library = factory.library();
+      mocks.library.get.mockResolvedValue(library);
+      mocks.review.getIgnoredFiles.mockResolvedValue(['/data/user1/photo.jpg']);
+      mocks.asset.createAll.mockResolvedValue([]);
+
+      await expect(sut.handleSyncFiles({ libraryId: library.id, paths: ['/data/user1/photo.jpg'] })).resolves.toBe(
+        JobStatus.Success,
+      );
+
+      expect(mocks.storage.stat).not.toHaveBeenCalled();
+      expect(mocks.asset.createAll).toHaveBeenCalledWith([]);
+    });
   });
 
   describe('delete', () => {

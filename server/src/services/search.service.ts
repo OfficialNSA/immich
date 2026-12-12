@@ -28,7 +28,7 @@ import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
-import { isSmartSearchEnabled } from 'src/utils/misc.js';
+import { isCaptionEnabled, isSmartSearchEnabled } from 'src/utils/misc.js';
 import {
   decodeMetadataCursor,
   decodeSmartCursor,
@@ -186,19 +186,22 @@ export class SearchService extends BaseService {
     }
 
     const userIds = this.getUserIdsToSearch(auth, dto.visibility);
-    const embedding = await this.resolveEmbedding(auth, dto, machineLearning);
+    const [embedding, captionEmbedding] = await Promise.all([
+      this.resolveEmbedding(auth, dto, machineLearning),
+      this.resolveCaptionEmbedding(dto, machineLearning),
+    ]);
     const page = dto.page ?? 1;
     const size = dto.size;
-    const { hasNextPage, items } = await this.searchRepository.searchSmart(
-      { page, size },
-      {
-        ...dto,
-        userIds: await userIds,
-        viewingUserId: auth.user.id,
-        embedding,
-        visibility: dto.visibility ?? (auth.session?.hasElevatedPermission ? undefined : 'not-locked'),
-      },
-    );
+    const options = {
+      ...dto,
+      userIds: await userIds,
+      viewingUserId: auth.user.id,
+      embedding,
+      visibility: dto.visibility ?? (auth.session?.hasElevatedPermission ? undefined : ('not-locked' as const)),
+    };
+    const { hasNextPage, items } = captionEmbedding
+      ? await this.searchRepository.searchSmartWithCaptions({ page, size }, { ...options, captionEmbedding })
+      : await this.searchRepository.searchSmart({ page, size }, options);
 
     return this.mapResponse(items, { auth }, { nextPage: hasNextPage ? (page + 1).toString() : null });
   }
@@ -328,6 +331,27 @@ export class SearchService extends BaseService {
     ]);
 
     return { filter: effectiveFilter, scope: { userIds, lockedOwnerId: auth.user.id, viewingUserId: auth.user.id } };
+  }
+
+  private async resolveCaptionEmbedding(dto: SmartSearchDto, machineLearning: SystemConfig['machineLearning']) {
+    if (!dto.query || !isCaptionEnabled(machineLearning)) {
+      return;
+    }
+
+    const modelName = machineLearning.caption.searchModelName;
+    const key = `caption:${modelName}:${dto.query}`;
+    let embedding = this.embeddingCache.get(key);
+    if (!embedding) {
+      try {
+        embedding = await this.machineLearningRepository.encodeCaptionText(dto.query, { modelName, prefix: 'query' });
+      } catch (error: Error | any) {
+        this.logger.warn(`Unable to encode caption search query: ${error}`);
+        return;
+      }
+      this.embeddingCache.set(key, embedding);
+    }
+
+    return embedding;
   }
 
   private async resolveEmbedding(

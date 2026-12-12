@@ -39,6 +39,7 @@ export class TimelineDay {
 
   height = $state(0);
   width = $state(0);
+  blockLabelWidth = $state(0);
 
   // Assets in or near the viewport; active assets should be added to the DOM.
   activeViewerAssets: ViewerAsset[] = $state([]);
@@ -175,6 +176,41 @@ export class TimelineDay {
     for (let i = 0; i < this.viewerAssets.length; i++) {
       this.viewerAssets[i].position = geometry.getPosition(i);
     }
+    this.updateAssetBoundaries();
+  }
+
+  layoutBlock(
+    startIndex: number,
+    columns: number,
+    size: number,
+    gap: number,
+    rowTops: Map<number, number>,
+    noDefer: boolean,
+  ) {
+    const step = size + gap;
+    const count = this.viewerAssets.length;
+    const firstRow = Math.floor(startIndex / columns);
+    const lastRow = Math.floor((startIndex + Math.max(count, 1) - 1) / columns);
+    const firstTop = rowTops.get(firstRow) ?? 0;
+    this.width = columns * step - gap;
+    this.height = count === 0 ? 0 : (rowTops.get(lastRow) ?? firstTop) + size - firstTop;
+    this.blockLabelWidth = Math.min(count, columns - (startIndex % columns)) * step - gap;
+    if (!noDefer && !this.timelineMonth.isInOrNearViewport && !this.timelineMonth.timelineManager.isScrollingOnLoad) {
+      this.#deferredLayout = true;
+      return;
+    }
+
+    for (let i = 0; i < count; i++) {
+      const index = startIndex + i;
+      this.viewerAssets[i].position = {
+        top: (rowTops.get(Math.floor(index / columns)) ?? firstTop) - firstTop,
+        left: (index % columns) * step,
+        width: size,
+        height: size,
+      };
+    }
+
+    this.#deferredLayout = false;
     this.updateAssetBoundaries();
   }
 

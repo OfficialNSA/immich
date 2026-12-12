@@ -353,6 +353,11 @@ export class LibraryService extends BaseService {
     return mapLibrary(library);
   }
 
+  private async withoutIgnoredFiles(paths: string[]) {
+    const ignored = new Set(await this.reviewRepository.getIgnoredFiles(paths));
+    return ignored.size === 0 ? paths : paths.filter((path) => !ignored.has(path));
+  }
+
   @OnJob({ name: JobName.LibrarySyncFiles, queue: QueueName.Library })
   async handleSyncFiles(job: JobOf<JobName.LibrarySyncFiles>): Promise<JobStatus> {
     const library = await this.libraryRepository.get(job.libraryId);
@@ -366,9 +371,10 @@ export class LibraryService extends BaseService {
       return JobStatus.Failed;
     }
 
+    const paths = await this.withoutIgnoredFiles(job.paths);
     const assetImports: Insertable<AssetTable>[] = [];
     await Promise.all(
-      job.paths.map(async (path) => {
+      paths.map(async (path) => {
         try {
           const asset = await this.processEntity(path, library.ownerId, job.libraryId);
           assetImports.push(asset);
@@ -617,14 +623,17 @@ export class LibraryService extends BaseService {
       [LibraryChange.Refresh]: 0,
     };
 
-    for await (const [change, items] of diffLibrary(files, assets)) {
+    for await (const [change, changed] of diffLibrary(files, assets)) {
+      const items = change === LibraryChange.Import ? await this.withoutIgnoredFiles(changed) : changed;
       counts[change] += items.length;
       switch (change) {
         case LibraryChange.Import: {
-          await this.jobRepository.queue({
-            name: JobName.LibrarySyncFiles,
-            data: { libraryId: library.id, paths: items },
-          });
+          if (items.length > 0) {
+            await this.jobRepository.queue({
+              name: JobName.LibrarySyncFiles,
+              data: { libraryId: library.id, paths: items },
+            });
+          }
           break;
         }
         case LibraryChange.Offline: {

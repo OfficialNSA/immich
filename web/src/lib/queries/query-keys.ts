@@ -73,6 +73,11 @@ export const QueryKeys = {
   assetStatistics: (params: Parameters<typeof getAssetStatistics>[0]) => ['assets', 'statistics', params],
   asset: ({ id, ...params }: IdParams & { key?: string; slug?: string }) => ['assets', id, params],
   assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
+  assetCaption: ({ id }: IdParams) => ['review', 'captions', id],
+  reviewAnalysis: (assetIds: string[]) => ['review', 'analyze', assetIds],
+
+  // calendars
+  calendars: () => ['calendars'],
   assetEdits: ({ id }: IdParams) => ['assets', id, 'edits'],
 
   // auth

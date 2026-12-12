@@ -39,6 +39,7 @@ import { AlbumTable } from 'src/schema/tables/album.table.js';
 import { ApiKeyTable } from 'src/schema/tables/api-key.table.js';
 import { AssetAuditTable } from 'src/schema/tables/asset-audit.table.js';
 import { AssetAudioTable, AssetKeyframeTable, AssetVideoTable } from 'src/schema/tables/asset-av.table.js';
+import { AssetCaptionTable } from 'src/schema/tables/asset-caption.table.js';
 import { AssetEditAuditTable } from 'src/schema/tables/asset-edit-audit.table.js';
 import { AssetEditTable } from 'src/schema/tables/asset-edit.table.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
@@ -52,10 +53,15 @@ import { AssetOcrAuditTable } from 'src/schema/tables/asset-ocr-audit.table.js';
 import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { AuthChallengeTable } from 'src/schema/tables/auth-challenge.table.js';
+import { CalendarEventTable } from 'src/schema/tables/calendar-event.table.js';
+import { CalendarTable } from 'src/schema/tables/calendar.table.js';
+import { CaptionSearchTable } from 'src/schema/tables/caption-search.table.js';
+import { QueueHistoryTable } from 'src/schema/tables/queue-history.table.js';
 import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-request.table.js';
 import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
 import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
+import { IgnoredFileTable } from 'src/schema/tables/ignored-file.table.js';
 import { IntegrityReportTable } from 'src/schema/tables/integrity-report.table.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
 import { MemoryAssetAuditTable } from 'src/schema/tables/memory-asset-audit.table.js';
@@ -106,6 +112,12 @@ import { WorkflowTable } from 'src/schema/tables/workflow.table.js';
 export class ImmichDatabase {
   tables = [
     ActivityTable,
+    AssetCaptionTable,
+    CaptionSearchTable,
+    QueueHistoryTable,
+    CalendarTable,
+    CalendarEventTable,
+    IgnoredFileTable,
     AlbumAssetTable,
     AlbumAssetAuditTable,
     AlbumAuditTable,
@@ -219,6 +231,12 @@ export interface DB {
   activity: ActivityTable;
 
   album: AlbumTable;
+  asset_caption: AssetCaptionTable;
+  caption_search: CaptionSearchTable;
+  queue_history: QueueHistoryTable;
+  calendar: CalendarTable;
+  calendar_event: CalendarEventTable;
+  ignored_file: IgnoredFileTable;
   album_audit: AlbumAuditTable;
   album_asset: AlbumAssetTable;
   album_asset_audit: AlbumAssetAuditTable;

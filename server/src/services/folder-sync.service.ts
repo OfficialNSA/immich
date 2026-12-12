@@ -19,8 +19,8 @@ import { BaseService } from 'src/services/base.service.js';
 import { diffLibrary } from 'src/services/library.service.js';
 import type { JobOf } from 'src/types.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
-import { MainAlbumMembership, MainAlbumReconciler } from 'src/utils/main-album-reconciler.js';
-import { describeMainFolder, getFolderSyncRoot } from 'src/utils/main-folder.js';
+import { MainAlbumMembership, MainAlbumReconciler, getStorageLabels } from 'src/utils/main-album-reconciler.js';
+import { describeMainFolder, getFolderSyncRoot, isMainFolderPath } from 'src/utils/main-folder.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
@@ -71,6 +71,16 @@ export class FolderSyncService extends BaseService {
     if (isAdmin) {
       await this.jobRepository.queue({ name: JobName.FolderSyncQueueAll });
     }
+  }
+
+  @OnEvent({ name: 'AssetRestoreAll' })
+  async onAssetRestoreAll({ assetIds }: ArgOf<'AssetRestoreAll'>) {
+    const owner = await this.userRepository.getAdmin();
+    if (!owner || assetIds.length === 0) {
+      return;
+    }
+
+    await this.reconcileMainAlbums(owner.id, await this.assetRepository.getMainAlbumMemberships(assetIds));
   }
 
   private watch() {
@@ -196,12 +206,17 @@ export class FolderSyncService extends BaseService {
       return JobStatus.Skipped;
     }
 
+    const ignored = new Set(
+      await this.reviewRepository.getIgnoredFiles(paths.map((filePath) => path.normalize(filePath))),
+    );
+    const syncPaths = paths.map((filePath) => path.normalize(filePath)).filter((filePath) => !ignored.has(filePath));
+
     const assetIds: string[] = [];
-    for (let index = 0; index < paths.length; index += FILE_SYNC_CONCURRENCY) {
-      const batch = paths.slice(index, index + FILE_SYNC_CONCURRENCY);
+    for (let index = 0; index < syncPaths.length; index += FILE_SYNC_CONCURRENCY) {
+      const batch = syncPaths.slice(index, index + FILE_SYNC_CONCURRENCY);
       const results = await Promise.all(
         batch.map((filePath) =>
-          this.syncFile(path.normalize(filePath), owner.id).catch((error) => {
+          this.syncFile(filePath, owner.id).catch((error) => {
             this.logger.error(`Unable to sync ${filePath}: ${error}`);
           }),
         ),
@@ -375,12 +390,15 @@ export class FolderSyncService extends BaseService {
     const deletedBefore = DateTime.now().minus({ hours: STALE_MAIN_ALBUM_HOURS }).toJSDate();
     const deleted: string[] = [];
 
+    const storageLabels = await getStorageLabels(this.userRepository);
+
     for (const album of await this.albumRepository.getStaleMainAlbums(deletedBefore)) {
-      if (await this.storageRepository.checkFileExists(path.join(root, album.folderPath))) {
+      const isMainFolder = isMainFolderPath(album.folderPath, storageLabels);
+      if (isMainFolder && (await this.storageRepository.checkFileExists(path.join(root, album.folderPath)))) {
         continue;
       }
 
-      this.logger.log(`Removing main album ${album.id} because ${album.folderPath} no longer exists`);
+      this.logger.log(`Removing main album ${album.id} because ${album.folderPath} is no longer a main folder`);
       await this.albumRepository.delete(album.id);
       deleted.push(Resource.album({ id: album.id }));
     }

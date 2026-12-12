@@ -54,6 +54,7 @@ export const Route = {
 
   // main albums
   mainAlbums: () => '/main-albums',
+  review: () => '/review',
   events: () => '/events',
 
   // explore

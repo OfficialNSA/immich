@@ -16,6 +16,7 @@ import {
   getAssetStatisticsQuery,
 } from '#lib/queries/asset.query.ts';
 import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
+import { getCalendarsQuery } from '#lib/queries/calendar.query.ts';
 import {
   getClusterGroupRequestsForGroupQuery,
   getClusterGroupRequestsQuery,
@@ -57,6 +58,7 @@ import {
   getQueuesLegacyQuery,
   getQueuesQuery,
 } from '#lib/queries/queue.query.ts';
+import { analyzeAssetsQuery, getAssetCaptionQuery } from '#lib/queries/review.query.ts';
 import {
   getAssetsByCityQuery,
   getExploreDataQuery,
@@ -143,6 +145,7 @@ const queries: Record<string, QueryFactory> = {
   getAssetOcrQuery: () => getAssetOcrQuery(id),
   getAssetEditsQuery: () => getAssetEditsQuery(id),
   getAuthStatusQuery: () => getAuthStatusQuery(),
+  getCalendarsQuery: () => getCalendarsQuery(),
   getClusterGroupRequestsQuery: () => getClusterGroupRequestsQuery(),
   getClusterGroupRequestsForGroupQuery: () => getClusterGroupRequestsForGroupQuery(id),
   getClusterGroupUsersQuery: () => getClusterGroupUsersQuery(id),
@@ -180,6 +183,8 @@ const queries: Record<string, QueryFactory> = {
   getQueuesQuery: () => getQueuesQuery(),
   getQueuesLegacyQuery: () => getQueuesLegacyQuery(),
   getQueueQuery: () => getQueueQuery(QueueName.ThumbnailGeneration),
+  getAssetCaptionQuery: () => getAssetCaptionQuery(id),
+  analyzeAssetsQuery: () => analyzeAssetsQuery([id]),
   getSearchSuggestionsQuery: () => getSearchSuggestionsQuery({ $type: SearchSuggestionType.Country }),
   searchPersonQuery: () => searchPersonQuery({ name: 'name' }),
   searchPlacesQuery: () => searchPlacesQuery({ name: 'name' }),
@@ -230,6 +235,7 @@ const queries: Record<string, QueryFactory> = {
 
 const clientOnlyQueries = new Set(['getQueueSnapshotsQuery']);
 const nonGetQueries = new Set([
+  'analyzeAssetsQuery',
   'getStorageTemplatePreviewQuery',
   'getTagsForAssetsQuery',
   'searchAssetsQuery',

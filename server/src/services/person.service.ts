@@ -125,6 +125,7 @@ export class PersonService extends BaseService {
         }
 
         await this.personRepository.reassignFace(face.id, person.personGroupId);
+        await this.eventRepository.emit('FacesAssign', { faceIds: [face.id] });
         changedGroupIds.add(person.personGroupId).add(data.personId);
       }
 
@@ -156,6 +157,7 @@ export class PersonService extends BaseService {
     const person = await this.findOrFail(auth, personGroupId);
 
     await this.personRepository.reassignFace(face.id, person.personGroupId);
+    await this.eventRepository.emit('FacesAssign', { faceIds: [face.id] });
     if (person.faceAssetId === null) {
       await this.createNewFeaturePhoto([person]);
     }
@@ -380,6 +382,10 @@ export class PersonService extends BaseService {
         name: JobName.PersonGenerateThumbnail,
         data: { ownerId: targetOwnerId, personGroupId },
       });
+    }
+
+    if (name !== undefined) {
+      await this.eventRepository.emit('PersonNameChange', { personGroupId });
     }
 
     if (!hasSharedProperties) {
@@ -721,6 +727,7 @@ export class PersonService extends BaseService {
 
         this.logger.debug(`Assigning face ${id} to person group ${personGroupId}`);
         await this.personRepository.reassignFaces({ faceIds: [id], newPersonGroupId: personGroupId });
+        await this.eventRepository.emit('FacesAssign', { faceIds: [id] });
       }
 
       return JobStatus.Success;
@@ -836,6 +843,7 @@ export class PersonService extends BaseService {
     await this.personRepository.deleteEmptyGroups();
 
     if (merged.length > 0) {
+      await this.eventRepository.emit('PersonNameChange', { personGroupId: targetId });
       this.resourceRepository.send({ userIds: [...ownerIds], changed: [Resource.people(), Resource.searchPerson()] });
       this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
     }
