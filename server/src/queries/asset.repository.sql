@@ -539,6 +539,116 @@ order by
 limit
   $4
 
+-- AssetRepository.getFolderSyncScanPage
+select
+  "id",
+  "originalPath",
+  "isOffline",
+  "status",
+  "fileModifiedAt"
+from
+  "asset"
+where
+  "libraryId" is null
+  and "originalPath" like $1
+  and "originalPath" > $2
+order by
+  "originalPath"
+limit
+  $3
+
+-- AssetRepository.getForFolderSync
+select
+  "id",
+  "ownerId",
+  "originalPath",
+  "isOffline",
+  "fileModifiedAt"
+from
+  "asset"
+where
+  "libraryId" is null
+  and "originalPath" = $1
+limit
+  $2
+
+-- AssetRepository.getMainAlbumMembershipPage
+select
+  "asset"."id",
+  "asset"."ownerId",
+  "asset"."originalPath",
+  (
+    select
+      coalesce(json_agg(agg), '[]')
+    from
+      (
+        select
+          "album"."id" as "albumId",
+          "album"."folderPath"
+        from
+          "album_asset"
+          inner join "album" on "album"."id" = "album_asset"."albumId"
+        where
+          "album_asset"."assetId" = "asset"."id"
+          and "album"."folderPath" is not null
+      ) as agg
+  ) as "mainAlbums"
+from
+  "asset"
+where
+  "asset"."libraryId" is null
+  and "asset"."deletedAt" is null
+  and "asset"."originalPath" like $1
+  and "asset"."originalPath" > $2
+order by
+  "asset"."originalPath"
+limit
+  $3
+
+-- AssetRepository.getMainAlbumMemberships
+select
+  "asset"."id",
+  "asset"."ownerId",
+  "asset"."originalPath",
+  (
+    select
+      coalesce(json_agg(agg), '[]')
+    from
+      (
+        select
+          "album"."id" as "albumId",
+          "album"."folderPath"
+        from
+          "album_asset"
+          inner join "album" on "album"."id" = "album_asset"."albumId"
+        where
+          "album_asset"."assetId" = "asset"."id"
+          and "album"."folderPath" is not null
+      ) as agg
+  ) as "mainAlbums"
+from
+  "asset"
+where
+  "asset"."libraryId" is null
+  and "asset"."deletedAt" is null
+  and "asset"."id" = any ($1::uuid[])
+
+-- AssetRepository.replacePathPrefix
+begin
+update "asset"
+set
+  "originalPath" = $1 || substr("originalPath", char_length($2::text) + 1)
+where
+  "libraryId" is null
+  and "originalPath" like $3
+update "asset_file"
+set
+  "path" = $1 || substr("path", char_length($2::text) + 1)
+where
+  "type" = $3
+  and "path" like $4
+commit
+
 -- AssetRepository.setOffline
 update "asset"
 set

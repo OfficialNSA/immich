@@ -21,8 +21,8 @@
   let { data }: Props = $props();
 
   const queries = {
-    ownedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isOwned: true })),
-    sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true })),
+    ownedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isOwned: true, isMain: false })),
+    sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true, isMain: false })),
   };
 
   let searchQuery = $state('');

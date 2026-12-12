@@ -782,7 +782,7 @@ describe(AssetService.name, () => {
       await sut.handleAssetDeletion({ id: asset.id, deleteOnDisk: true });
 
       expect(mocks.job.queue.mock.calls).toEqual([
-        [{ name: JobName.FileDelete, data: { files: [`/data/library/IMG_${asset.id}.jpg`] } }],
+        [{ name: JobName.FileDelete, data: { files: [`/data/upload/IMG_${asset.id}.jpg`] } }],
       ]);
     });
 

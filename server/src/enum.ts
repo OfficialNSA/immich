@@ -943,6 +943,10 @@ export enum JobName {
   FileDelete = 'FileDelete',
   FileMigrationQueueAll = 'FileMigrationQueueAll',
 
+  FolderSyncQueueAll = 'FolderSyncQueueAll',
+  FolderSyncFiles = 'FolderSyncFiles',
+  FolderSyncRemove = 'FolderSyncRemove',
+
   LibraryDeleteCheck = 'LibraryDeleteCheck',
   LibraryDelete = 'LibraryDelete',
   LibraryRemoveAsset = 'LibraryRemoveAsset',
@@ -1050,6 +1054,8 @@ export enum DatabaseLock {
   VersionHistory = 500,
   CLIPDimSize = 512,
   Library = 1337,
+  FolderSyncWatch = 1338,
+  FolderSyncEvents = 1339,
   NightlyJobs = 600,
   PluginImport = 666,
   MediaLocation = 700,

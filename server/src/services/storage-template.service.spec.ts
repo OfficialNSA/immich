@@ -1080,7 +1080,7 @@ describe(StorageTemplateService.name, () => {
       const user = UserFactory.create();
       const asset = AssetFactory.from({
         fileCreatedAt: new Date('2022-06-19T23:41:36.910Z'),
-        originalPath: '/data/library/user-id/2022/2022-06-19/IMG_7065.JPG',
+        originalPath: `/data/library/${user.id}/2022/2022-06-19/IMG_7065.JPG`,
         originalFileName: 'IMG_7065.JPG',
       })
         .owner(user)

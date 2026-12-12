@@ -100,6 +100,7 @@
     <ActionButton action={Actions.CreateSharedLink} />
     <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
     <ActionButton action={Actions.AddToAlbum} />
+    <ActionButton action={Actions.MoveToMainAlbum} />
 
     {#if assetMultiSelectManager.isAllUserOwned}
       <ActionButton action={Actions.Favorite} />

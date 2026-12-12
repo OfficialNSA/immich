@@ -4,9 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
-import { asUuid, withExif } from 'src/utils/database.js';
-
-const escapeLikePattern = (value: string) => value.replaceAll(/[\\%_]/g, String.raw`\$&`);
+import { asUuid, escapeLikePattern, withExif } from 'src/utils/database.js';
 
 export class ViewRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}

@@ -1,0 +1,111 @@
+import path from 'node:path';
+import sanitize from 'sanitize-filename';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { StorageFolder } from 'src/enum.js';
+
+const EVENT_FOLDER_PATTERN = /^(?<year>\d{4})\/(?<date>\k<year>-\d{2}-\d{2})(?: (?<name>[^/]+))?$/;
+
+const EVENT_NAME_PATTERN = /^(?<date>\d{4}-\d{2}-\d{2})(?: (?<name>.*))?$/;
+
+const USER_ID_FOLDER_PATTERN = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+export const INBOX_FOLDER = 'staging';
+
+export const ROOT_FOLDER = '.';
+
+const INBOX_ALBUM_NAME = 'Inbox';
+
+const ROOT_ALBUM_NAME = 'Bibliothek';
+
+export type EventInfo = { date: string; name: string };
+
+export type MainFolder = { folderPath: string; albumName: string; event: EventInfo | null };
+
+export const getFolderSyncRoot = () => StorageCore.getBaseFolder(StorageFolder.Library);
+
+export const isUserManagedFolder = (folderPath: string, storageLabels: Set<string>) => {
+  const [topFolder] = folderPath.split('/', 1);
+  return USER_ID_FOLDER_PATTERN.test(topFolder) || storageLabels.has(topFolder);
+};
+
+export const toFolderPath = (root: string, directory: string) =>
+  path.relative(root, directory).split(path.sep).join('/') || ROOT_FOLDER;
+
+export const parseEventFolder = (folderPath: string): EventInfo | null => {
+  const groups = EVENT_FOLDER_PATTERN.exec(folderPath)?.groups;
+  if (!groups) {
+    return null;
+  }
+
+  return { date: groups.date, name: groups.name?.trim() ?? '' };
+};
+
+export const parseEventName = (albumName: string): EventInfo | null => {
+  const groups = EVENT_NAME_PATTERN.exec(albumName.trim())?.groups;
+  if (!groups) {
+    return null;
+  }
+
+  return { date: groups.date, name: groups.name?.trim() ?? '' };
+};
+
+export const describeMainFolder = (folderPath: string): MainFolder => {
+  if (folderPath === ROOT_FOLDER) {
+    return { folderPath, albumName: ROOT_ALBUM_NAME, event: null };
+  }
+
+  if (folderPath === INBOX_FOLDER) {
+    return { folderPath, albumName: INBOX_ALBUM_NAME, event: null };
+  }
+
+  const event = parseEventFolder(folderPath);
+  if (event) {
+    return { folderPath, albumName: path.posix.basename(folderPath), event };
+  }
+
+  return { folderPath, albumName: path.posix.basename(folderPath), event: null };
+};
+
+export const getMainFolderPaths = (folderPath: string): string[] => {
+  if (folderPath === ROOT_FOLDER) {
+    return [ROOT_FOLDER];
+  }
+
+  const segments = folderPath.split('/');
+  const paths = segments[0] === INBOX_FOLDER || segments.length === 1 ? [segments[0]] : [];
+  for (let depth = 2; depth <= segments.length; depth++) {
+    paths.push(segments.slice(0, depth).join('/'));
+  }
+
+  return paths;
+};
+
+export const getMainFolders = (root: string, originalPath: string, storageLabels: Set<string>): MainFolder[] => {
+  const folderPath = toFolderPath(root, path.dirname(originalPath));
+  if (folderPath.startsWith('..') || isUserManagedFolder(folderPath, storageLabels)) {
+    return [];
+  }
+
+  return getMainFolderPaths(folderPath).map((mainFolder) => describeMainFolder(mainFolder));
+};
+
+export const isRenamableFolder = (folderPath: string) => folderPath.includes('/');
+
+export const getFolderDepth = (folderPath: string) => (folderPath === ROOT_FOLDER ? 0 : folderPath.split('/').length);
+
+const cleanFolderName = (name: string) => sanitize(name.replaceAll(/\s+/g, ' ')).trim().replace(/^\.+/, '').trim();
+
+export const buildEventFolder = (date: string, name: string): MainFolder | null => {
+  const cleanName = cleanFolderName(name);
+  const folder = describeMainFolder(`${date.slice(0, 4)}/${date}${cleanName ? ` ${cleanName}` : ''}`);
+  return folder.event ? folder : null;
+};
+
+export const buildRenamedFolder = (folderPath: string, name: string): MainFolder | null => {
+  const cleanName = cleanFolderName(name);
+  if (!cleanName || !isRenamableFolder(folderPath)) {
+    return null;
+  }
+
+  return describeMainFolder(`${path.posix.dirname(folderPath)}/${cleanName}`);
+};

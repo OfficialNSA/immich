@@ -11,7 +11,7 @@ export const load = (async ({ url }) => {
 
   return {
     meta: {
-      title: $t('albums'),
+      title: $t('secondary_albums'),
     },
   };
 }) satisfies PageLoad;

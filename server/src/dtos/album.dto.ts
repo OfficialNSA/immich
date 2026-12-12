@@ -89,6 +89,11 @@ export const AlbumResponseSchema = z
       .describe('UTC representation of (local) end date (latest asset)'),
     isActivityEnabled: z.boolean().describe('Activity feed enabled'),
     isPinned: z.boolean().describe('Is album pinned'),
+    folderPath: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Event folder relative to the library, set when the album is an event'),
     order: AssetOrderSchema.optional(),
     contributorCounts: z.array(ContributorCountResponseSchema).optional(),
   })
@@ -127,6 +132,7 @@ export class CreateAlbumDto extends createZodDto({
     ),
   albumUsers: z.array(AlbumUserCreateSchema).optional().describe('Album users'),
   assetIds: z.array(z.uuidv4()).optional().describe('Initial asset IDs'),
+  eventDate: z.iso.date().optional().describe('Creates the album as an event folder with this date'),
 }) {}
 
 export class AlbumsAddAssetsDto extends createZodDto({
@@ -155,6 +161,7 @@ export class UpdateAlbumDto extends createZodDto({
   isActivityEnabled: z.boolean().optional().describe('Enable activity feed'),
   isPinned: z.boolean().optional().describe('Is album pinned'),
   order: AssetOrderSchema.optional(),
+  eventDate: z.iso.date().optional().describe('Event date, only for event albums'),
 }) {}
 
 export class GetAlbumsDto extends createZodDto({
@@ -196,6 +203,7 @@ export type MapAlbumDto = {
   isActivityEnabled: boolean;
   isPinned: boolean;
   order: AssetOrder;
+  folderPath?: string | null;
 };
 
 export const mapAlbum = (entity: MaybeDehydrated<MapAlbumDto>, { auth }: { auth?: AuthDto } = {}): AlbumResponseDto => {
@@ -238,6 +246,7 @@ export const mapAlbum = (entity: MaybeDehydrated<MapAlbumDto>, { auth }: { auth?
     assetCount: entity.assets?.length || 0,
     isActivityEnabled: entity.isActivityEnabled,
     isPinned: entity.isPinned,
+    folderPath: entity.folderPath ?? null,
     order: entity.order,
   };
 };

@@ -213,6 +213,14 @@ export interface ILibraryFileJob {
   paths: string[];
 }
 
+export interface IFolderSyncFilesJob {
+  paths: string[];
+}
+
+export interface IFolderSyncRemoveJob extends IFolderSyncFilesJob {
+  delay?: number;
+}
+
 export interface IDeleteFilesJob extends IBaseJob {
   files: Array<string | null | undefined>;
 }
@@ -391,6 +399,11 @@ export type JobItem =
   | { name: JobName.LibraryDelete; data: IEntityJob }
   | { name: JobName.LibraryScanQueueAll; data?: IBaseJob }
   | { name: JobName.LibraryDeleteCheck; data: IBaseJob }
+
+  // Folder Sync
+  | { name: JobName.FolderSyncQueueAll; data?: IBaseJob }
+  | { name: JobName.FolderSyncFiles; data: IFolderSyncFilesJob }
+  | { name: JobName.FolderSyncRemove; data: IFolderSyncRemoveJob }
 
   // Notification
   | { name: JobName.SendMail; data: IEmailJob }

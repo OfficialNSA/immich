@@ -16,7 +16,7 @@
   import NewAlbumListItem from '../components/shared-components/album-selection/NewAlbumListItem.svelte';
 
   const queries = {
-    albums: createQuery(getAllAlbumsQuery),
+    albums: createQuery(() => getAllAlbumsQuery({ isMain: false })),
     recentAlbums: createQuery(getRecentAlbumsQuery),
   };
 

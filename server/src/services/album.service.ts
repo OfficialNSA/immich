@@ -1,4 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import path from 'node:path';
+import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
+import { StorageCore } from 'src/cores/storage.core.js';
 import {
   AddUsersDto,
   AlbumResponseDto,
@@ -15,12 +18,31 @@ import {
 import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
-import { AlbumUserRole, Permission } from 'src/enum.js';
+import {
+  AlbumUserRole,
+  AssetFileType,
+  AssetOrder,
+  AssetPathType,
+  AssetStatus,
+  DatabaseLock,
+  Permission,
+} from 'src/enum.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import { addAssets, removeAssets } from 'src/utils/asset.util.js';
+import type { StorageAsset } from 'src/types.js';
+import { addAssets, getAssetFile, removeAssets } from 'src/utils/asset.util.js';
 import { asDateTimeString } from 'src/utils/date.js';
+import { MainAlbumReconciler } from 'src/utils/main-album-reconciler.js';
+import {
+  INBOX_FOLDER,
+  MainFolder,
+  buildEventFolder,
+  buildRenamedFolder,
+  describeMainFolder,
+  getFolderSyncRoot,
+  parseEventName,
+} from 'src/utils/main-folder.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences } from 'src/utils/preferences.js';
 
@@ -103,6 +125,10 @@ export class AlbumService extends BaseService {
   }
 
   async create(auth: AuthDto, dto: CreateAlbumDto): Promise<AlbumResponseDto> {
+    if (dto.eventDate) {
+      return this.createEvent(auth, dto.eventDate, dto);
+    }
+
     const albumUsers = (dto.albumUsers || []).filter(({ userId }) => userId !== auth.user.id);
 
     for (const { userId } of albumUsers) {
@@ -156,11 +182,16 @@ export class AlbumService extends BaseService {
         throw new BadRequestException('Invalid album thumbnail');
       }
     }
+    const albumName =
+      album.folderPath && (dto.albumName !== undefined || dto.eventDate !== undefined)
+        ? await this.renameMainAlbum(album, album.folderPath, dto)
+        : dto.albumName;
+
     const updatedAlbum = await this.albumRepository.update(
       album.id,
       {
         id: album.id,
-        albumName: dto.albumName,
+        albumName,
         description: dto.description,
         albumThumbnailAssetId: dto.albumThumbnailAssetId,
         isActivityEnabled: dto.isActivityEnabled,
@@ -178,11 +209,20 @@ export class AlbumService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AlbumDelete, ids: [id] });
     const album = await this.findOrFail(id, auth.user.id);
 
+    const subfolderAlbums = album.folderPath ? await this.albumRepository.getSubfolderAlbums(album.folderPath) : [];
+    if (album.folderPath) {
+      await this.trashMainAlbumAssets(auth, id);
+    }
+
+    for (const subfolderAlbum of subfolderAlbums) {
+      await this.albumRepository.delete(subfolderAlbum.id);
+    }
+
     await this.albumRepository.delete(id);
     this.resourceRepository.send({
       userIds: getUserIds(album),
       changed: [Resource.albumStatistics()],
-      deleted: [Resource.album({ id })],
+      deleted: [Resource.album({ id }), ...subfolderAlbums.map((subfolderAlbum) => Resource.album(subfolderAlbum))],
     });
     for (const [userId, sharedLinks] of Map.groupBy(album.sharedLinks, ({ userId }) => userId)) {
       this.resourceRepository.send({
@@ -195,6 +235,10 @@ export class AlbumService extends BaseService {
   async addAssets(auth: AuthDto, id: string, dto: BulkIdsDto): Promise<BulkIdResponseDto[]> {
     const album = await this.findOrFail(id, auth.user.id);
     await this.requireAccess({ auth, permission: Permission.AlbumAssetCreate, ids: [id] });
+
+    if (album.folderPath) {
+      return this.addAssetsToMainAlbum(auth, album, dto.ids);
+    }
 
     const results = await addAssets(
       auth,
@@ -245,6 +289,7 @@ export class AlbumService extends BaseService {
       return results;
     }
 
+    const mainAlbums: { album: MapAlbumDto; assetIds: string[] }[] = [];
     const albumAssetValues: { albumId: string; assetId: string }[] = [];
     const events: { id: string; userIds: string[]; recipientIds: string[] }[] = [];
     for (const albumId of allowedAlbumIds) {
@@ -254,6 +299,11 @@ export class AlbumService extends BaseService {
         continue;
       }
       const album = await this.findOrFail(albumId, auth.user.id);
+      if (album.folderPath) {
+        mainAlbums.push({ album, assetIds: notPresentAssetIds });
+        continue;
+      }
+
       results.error = undefined;
       results.success = true;
 
@@ -274,6 +324,20 @@ export class AlbumService extends BaseService {
       events.push({ id: albumId, userIds, recipientIds });
     }
 
+    if (mainAlbums.length > 1) {
+      throw new BadRequestException('Assets can only be moved to one main album');
+    }
+
+    for (const { album, assetIds } of mainAlbums) {
+      const eventResults = await this.addAssetsToMainAlbum(auth, album, assetIds);
+      if (eventResults.every(({ success }) => !success)) {
+        continue;
+      }
+
+      results.error = undefined;
+      results.success = true;
+    }
+
     await this.albumRepository.addAssetIdsToAlbums(albumAssetValues);
     for (const event of events) {
       this.resourceRepository.send({ userIds: event.userIds, changed: [Resource.album(event)] });
@@ -287,6 +351,10 @@ export class AlbumService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AlbumAssetDelete, ids: [id] });
 
     const album = await this.findOrFail(id, auth.user.id);
+    if (album.folderPath) {
+      return this.removeAssetsFromMainAlbum(auth, album, dto.ids);
+    }
+
     const results = await removeAssets(
       auth,
       { access: this.accessRepository, bulk: this.albumRepository },
@@ -383,6 +451,310 @@ export class AlbumService extends BaseService {
 
     await this.albumUserRepository.update({ albumId: id, userId }, { role: dto.role });
     this.resourceRepository.send({ userIds: getUserIds(album), changed: [Resource.album({ id })] });
+  }
+
+  private async createEvent(auth: AuthDto, eventDate: string, dto: CreateAlbumDto): Promise<AlbumResponseDto> {
+    const admin = await this.userRepository.getAdmin();
+    if (admin?.id !== auth.user.id) {
+      throw new BadRequestException('Only the admin can create events');
+    }
+
+    const target = this.toEventFolder(eventDate, dto.albumName);
+    const album = await this.databaseRepository.withLock(DatabaseLock.FolderSyncEvents, async () => {
+      await this.requireFreeFolder(target.folderPath);
+      this.storageRepository.mkdirSync(path.join(getFolderSyncRoot(), target.folderPath));
+      return this.albumRepository.create(
+        {
+          albumName: target.albumName,
+          description: dto.description,
+          folderPath: target.folderPath,
+          order: AssetOrder.Asc,
+        },
+        [],
+        [{ userId: auth.user.id, role: AlbumUserRole.Owner }],
+        auth.user.id,
+      );
+    });
+
+    if (dto.assetIds && dto.assetIds.length > 0) {
+      await this.addAssetsToMainAlbum(auth, album, dto.assetIds);
+    }
+
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.albums()] });
+
+    return this.mapWithMetadata(await this.findOrFail(album.id, auth.user.id));
+  }
+
+  private toEventFolder(date: string, name: string) {
+    const target = buildEventFolder(date, name);
+    if (!target) {
+      throw new BadRequestException('Invalid event date or name');
+    }
+
+    return target;
+  }
+
+  private async requireFreeFolder(folderPath: string) {
+    const existing = await this.albumRepository.getByFolderPath(folderPath);
+    if (existing) {
+      throw new BadRequestException('A main album with this folder already exists');
+    }
+  }
+
+  private getRenameTarget(album: MapAlbumDto, folderPath: string, dto: UpdateAlbumDto): MainFolder | null {
+    const current = describeMainFolder(folderPath);
+    if (current.event) {
+      if (dto.albumName === undefined || dto.albumName === album.albumName) {
+        return dto.eventDate ? this.toEventFolder(dto.eventDate, current.event.name) : null;
+      }
+
+      const typed = parseEventName(dto.albumName);
+      return this.toEventFolder(dto.eventDate ?? typed?.date ?? current.event.date, typed ? typed.name : dto.albumName);
+    }
+
+    if (dto.eventDate !== undefined) {
+      throw new BadRequestException('Only events have a date');
+    }
+
+    if (dto.albumName === undefined || dto.albumName === album.albumName) {
+      return null;
+    }
+
+    const target = buildRenamedFolder(folderPath, dto.albumName);
+    if (!target) {
+      throw new BadRequestException('This main album cannot be renamed');
+    }
+
+    return target;
+  }
+
+  private async renameMainAlbum(album: MapAlbumDto, folderPath: string, dto: UpdateAlbumDto): Promise<string> {
+    const target = this.getRenameTarget(album, folderPath, dto);
+    if (!target || target.folderPath === folderPath) {
+      return target?.albumName ?? album.albumName;
+    }
+
+    await this.databaseRepository.withLock(DatabaseLock.FolderSyncEvents, async () => {
+      await this.requireFreeFolder(target.folderPath);
+
+      const root = getFolderSyncRoot();
+      const oldFolder = path.join(root, folderPath);
+      const newFolder = path.join(root, target.folderPath);
+      if (await this.storageRepository.checkFileExists(newFolder)) {
+        throw new BadRequestException('A folder with this name already exists');
+      }
+
+      if (await this.storageRepository.checkFileExists(oldFolder)) {
+        this.storageRepository.mkdirSync(path.dirname(newFolder));
+        await this.storageRepository.rename(oldFolder, newFolder);
+        await this.assetRepository.replacePathPrefix(`${oldFolder}/`, `${newFolder}/`);
+      } else {
+        this.storageRepository.mkdirSync(newFolder);
+      }
+
+      this.logger.log(`Renamed folder ${folderPath} to ${target.folderPath}`);
+      await this.albumRepository.replaceFolderPathPrefix(folderPath, target.folderPath);
+      await this.albumRepository.updateFolder(album.id, {
+        folderPath: target.folderPath,
+        albumName: target.albumName,
+      });
+    });
+
+    return target.albumName;
+  }
+
+  private async trashMainAlbumAssets(auth: AuthDto, albumId: string) {
+    const assetIds = await this.albumRepository.getAllAssetIds(albumId);
+    const allowedIds = [...(await this.checkAccess({ auth, permission: Permission.AssetDelete, ids: assetIds }))];
+    if (allowedIds.length === 0) {
+      return;
+    }
+
+    await this.assetRepository.updateAll(allowedIds, { deletedAt: new Date(), status: AssetStatus.Trashed });
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+    });
+    await this.eventRepository.emit('AssetTrashAll', { assetIds: allowedIds, userId: auth.user.id });
+  }
+
+  private async reconcileMainAlbums(ownerId: string, assetIds: string[]) {
+    const reconciler = new MainAlbumReconciler({
+      albumRepository: this.albumRepository,
+      databaseRepository: this.databaseRepository,
+      storageRepository: this.storageRepository,
+      userRepository: this.userRepository,
+      logger: this.logger,
+    });
+    const changedAlbumIds = await reconciler.reconcile(
+      ownerId,
+      await this.assetRepository.getMainAlbumMemberships(assetIds),
+    );
+    if (changedAlbumIds.length > 0) {
+      this.resourceRepository.send({
+        userIds: [ownerId],
+        changed: [Resource.albums(), ...changedAlbumIds.map((id) => Resource.album({ id }))],
+      });
+    }
+  }
+
+  private async addAssetsToMainAlbum(auth: AuthDto, album: MapAlbumDto, ids: string[]): Promise<BulkIdResponseDto[]> {
+    const allowedIds = await this.checkAccess({ auth, permission: Permission.AssetUpdate, ids });
+    const admin = await this.userRepository.getAdmin();
+    const folder = path.join(getFolderSyncRoot(), album.folderPath!);
+    const movedIds: string[] = [];
+    for (const id of allowedIds) {
+      if (await this.moveAssetToFolder(id, admin?.id, folder)) {
+        movedIds.push(id);
+      }
+    }
+
+    if (admin && movedIds.length > 0) {
+      await this.reconcileMainAlbums(admin.id, movedIds);
+      await this.albumRepository.update(
+        album.id,
+        { id: album.id, updatedAt: new Date(), albumThumbnailAssetId: album.albumThumbnailAssetId ?? movedIds[0] },
+        auth.user.id,
+      );
+      await this.notifyAlbumAssetsChanged(auth, album);
+    }
+
+    return this.toBulkResults(ids, allowedIds, movedIds);
+  }
+
+  private async removeAssetsFromMainAlbum(
+    auth: AuthDto,
+    album: MapAlbumDto,
+    ids: string[],
+  ): Promise<BulkIdResponseDto[]> {
+    if (album.folderPath === INBOX_FOLDER) {
+      throw new BadRequestException('Photos cannot be removed from the inbox');
+    }
+
+    const allowedIds = await this.checkAccess({ auth, permission: Permission.AssetUpdate, ids });
+    const memberIds = await this.albumRepository.getAssetIds(album.id, [...allowedIds]);
+    const admin = await this.userRepository.getAdmin();
+    const inbox = path.join(getFolderSyncRoot(), INBOX_FOLDER);
+    const movedIds: string[] = [];
+    for (const id of memberIds) {
+      if (await this.moveAssetToFolder(id, admin?.id, inbox)) {
+        movedIds.push(id);
+      }
+    }
+
+    if (admin && movedIds.length > 0) {
+      await this.reconcileMainAlbums(admin.id, movedIds);
+
+      if (album.albumThumbnailAssetId && movedIds.includes(album.albumThumbnailAssetId)) {
+        await this.albumRepository.updateThumbnails();
+      }
+
+      await this.notifyAlbumAssetsChanged(auth, album);
+    }
+
+    return this.toBulkResults(ids, allowedIds, movedIds, memberIds);
+  }
+
+  private toBulkResults(
+    ids: string[],
+    allowedIds: Set<string>,
+    movedIds: string[],
+    candidateIds: Set<string> = allowedIds,
+  ): BulkIdResponseDto[] {
+    const moved = new Set(movedIds);
+    return ids.map((id) => {
+      if (moved.has(id)) {
+        return { id, success: true };
+      }
+
+      if (!allowedIds.has(id)) {
+        return { id, success: false, error: BulkIdErrorReason.NO_PERMISSION };
+      }
+
+      if (!candidateIds.has(id)) {
+        return { id, success: false, error: BulkIdErrorReason.NOT_FOUND };
+      }
+
+      return { id, success: false, error: BulkIdErrorReason.UNKNOWN };
+    });
+  }
+
+  private async notifyAlbumAssetsChanged(auth: AuthDto, album: MapAlbumDto) {
+    const userIds = getUserIds({ albumUsers: album.albumUsers ?? [] });
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.album({ id: album.id }), Resource.assets()],
+    });
+    const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
+    await this.eventRepository.emit('AlbumUpdate', { id: album.id, userIds, recipientIds });
+  }
+
+  private async moveAssetToFolder(id: string, ownerId: string | undefined, folder: string): Promise<boolean> {
+    const asset = await this.assetJobRepository.getForStorageTemplateJob(id);
+    if (!asset || asset.isExternal || asset.ownerId !== ownerId) {
+      return false;
+    }
+
+    if (!(await this.moveAssetFile(asset, folder))) {
+      return false;
+    }
+
+    if (asset.livePhotoVideoId) {
+      const motion = await this.assetJobRepository.getForStorageTemplateJob(asset.livePhotoVideoId, {
+        includeHidden: true,
+      });
+      if (motion && !motion.isExternal && !StorageCore.isAndroidMotionPath(motion.originalPath)) {
+        await this.moveAssetFile(motion, folder);
+      }
+    }
+
+    return true;
+  }
+
+  private async moveAssetFile(asset: StorageAsset, folder: string): Promise<boolean> {
+    if (path.dirname(asset.originalPath) === folder) {
+      return true;
+    }
+
+    if (!asset.fileSizeInByte) {
+      this.logger.warn(`Asset ${asset.id} has no file size yet, not moving it to ${folder}`);
+      return false;
+    }
+
+    const newPath = await this.getAvailablePath(folder, path.basename(asset.originalPath));
+    await this.storageCore.moveFile({
+      entityId: asset.id,
+      pathType: AssetPathType.Original,
+      oldPath: asset.originalPath,
+      newPath,
+      assetInfo: { sizeInBytes: asset.fileSizeInByte, checksum: asset.checksum },
+    });
+
+    if (!(await this.storageRepository.checkFileExists(newPath))) {
+      return false;
+    }
+
+    const sidecarPath = getAssetFile(asset.files, AssetFileType.Sidecar, { isEdited: false })?.path;
+    if (sidecarPath) {
+      await this.storageCore.moveFile({
+        entityId: asset.id,
+        pathType: AssetFileType.Sidecar,
+        oldPath: sidecarPath,
+        newPath: `${newPath}.xmp`,
+      });
+    }
+
+    return true;
+  }
+
+  private async getAvailablePath(folder: string, filename: string) {
+    const { name, ext } = path.parse(filename);
+    let candidate = path.join(folder, filename);
+    for (let count = 1; await this.storageRepository.checkFileExists(candidate); count++) {
+      candidate = path.join(folder, `${name}+${count}${ext}`);
+    }
+
+    return candidate;
   }
 
   private findOrFail(id: string, authUserId: string) {

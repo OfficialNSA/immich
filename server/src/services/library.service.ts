@@ -559,6 +559,7 @@ export class LibraryService extends BaseService {
     this.logger.log(`Initiating scan of all external libraries...`);
 
     await this.jobRepository.queue({ name: JobName.LibraryDeleteCheck, data: {} });
+    await this.jobRepository.queue({ name: JobName.FolderSyncQueueAll });
 
     const libraries = await this.libraryRepository.getAll(true);
 

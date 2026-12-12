@@ -25,24 +25,25 @@ test('shows a cover image for an album without a thumbnail', async ({ data, rend
   await expect.element(app.albums.card('Empty').getByAltText('Empty')).toBeVisible();
 });
 
-test('sidebar lists the three most recently updated albums', async ({ data, render, settle, app }) => {
-  const albums = [
-    factory.album({ albumName: 'Oldest', updatedAt: '2024-01-01T00:00:00Z' }),
-    factory.album({ albumName: 'Second', updatedAt: '2024-01-09T00:00:01Z' }),
-    factory.album({ albumName: 'Newest', updatedAt: '2024-01-10T00:00:00Z' }),
-    factory.album({ albumName: 'Third', updatedAt: '2024-01-09T00:00:00Z' }),
-  ];
-  data.addAlbums(albums);
+test('sidebar links to main albums, events and secondary albums', async ({ render, settle, app }) => {
+  await render(Page, load);
+  await settle();
+
+  const links = app.sidebar.links.elements().map((link) => link.getAttribute('href'));
+  expect(links).toEqual(expect.arrayContaining([Route.mainAlbums(), Route.events(), Route.albums()]));
+});
+
+test('does not list main albums', async ({ data, render, settle, app }) => {
+  data.addAlbums([
+    factory.album({ albumName: 'Tents' }),
+    factory.album({ albumName: 'Camp', folderPath: '2024/2024-08-01 Camp' }),
+  ]);
 
   await render(Page, load);
   await settle();
 
-  const albumLinks = app.sidebar.links.elements().map((link) => link.getAttribute('href')!);
-  expect(albumLinks.filter((href) => href.startsWith('/albums/'))).toEqual([
-    Route.viewAlbum(albums[2]),
-    Route.viewAlbum(albums[1]),
-    Route.viewAlbum(albums[3]),
-  ]);
+  await expect.element(app.albums.card('Tents')).toBeVisible();
+  await expect.element(app.albums.card('Camp')).not.toBeInTheDocument();
 });
 
 test('creating an album navigates to it', async ({ router, render, settle, api, app }) => {

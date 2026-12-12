@@ -18,6 +18,7 @@ import { createAlbumAndRedirect } from '#lib/utils/album-utils.ts';
 import { downloadArchive } from '#lib/utils/asset-utils.ts';
 import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
+import { isMainAlbum } from '#lib/utils/main-album-utils.ts';
 import { AlbumUserRole, type AlbumResponseDto, type UserResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
 import {
@@ -78,7 +79,7 @@ export const getAlbumActions = ($t: MessageFormatter, album: AlbumResponseDto) =
   };
 
   const Delete: ActionItem = {
-    title: $t('delete_album'),
+    title: isMainAlbum(album) ? $t('delete_main_album') : $t('delete_album'),
     icon: mdiTrashCanOutline,
     $if: () => isOwned,
     onAction: () => handleDeleteAlbum(album),
@@ -224,7 +225,9 @@ export const handleDeleteAlbum = async (album: AlbumResponseDto, options?: { pro
     album.albumName.length > 0
       ? $t('album_delete_confirmation', { values: { album: album.albumName } })
       : $t('unnamed_album_delete_confirmation');
-  const description = $t('album_delete_confirmation_description');
+  const description = isMainAlbum(album)
+    ? $t('main_album_delete_confirmation_description')
+    : $t('album_delete_confirmation_description');
 
   await executeMutation(
     () =>

@@ -10,10 +10,12 @@ import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte'
 import AssetSelectionChangeDateModal from '#lib/modals/AssetSelectionChangeDateModal.svelte';
 import AssetTagModal from '#lib/modals/AssetTagModal.svelte';
 import AssetUpdateDescriptionConfirmModal from '#lib/modals/AssetUpdateDescriptionConfirmModal.svelte';
+import EventCreateModal from '#lib/modals/EventCreateModal.svelte';
 import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
+import MainAlbumPickerModal from '#lib/modals/MainAlbumPickerModal.svelte';
 import ProfileImageCropperModal from '#lib/modals/ProfileImageCropperModal.svelte';
 import SharedLinkCreateModal from '#lib/modals/SharedLinkCreateModal.svelte';
-import { removeAssetFromAlbumMutation } from '#lib/queries/album.query.ts';
+import { addAssetsToAlbumsMutation, removeAssetFromAlbumMutation } from '#lib/queries/album.query.ts';
 import {
   deleteAssetsMutation,
   getAssetInfoQuery,
@@ -32,6 +34,7 @@ import { downloadUrl, getAssetMediaUrl, getSharedLink } from '#lib/utils.ts';
 import { delay, getOwnedAssetsWithWarning } from '#lib/utils/asset-utils.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
+import { isInboxAlbum, isMainAlbum } from '#lib/utils/main-album-utils.ts';
 import { fromTimelinePlainDateTime, toTimelineAsset } from '#lib/utils/timeline-util.ts';
 import {
   AssetJobName,
@@ -48,6 +51,7 @@ import {
   mdiArchiveArrowDownOutline,
   mdiArchiveArrowUpOutline,
   mdiCalendarEditOutline,
+  mdiCalendarImport,
   mdiCogRefreshOutline,
   mdiCompare,
   mdiContentCopy,
@@ -101,6 +105,13 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     icon: mdiPlus,
     shortcuts: [{ key: 'l' }],
     onAction: () => modalManager.show(AssetAddToAlbumModal, { assetIds }),
+  };
+
+  const MoveToMainAlbum: ActionItem = {
+    title: $t('move_to_main_album'),
+    icon: mdiCalendarImport,
+    $if: () => authManager.user.isAdmin && assetMultiSelectManager.isAllUserOwned,
+    onAction: () => handleMoveAssetsToMainAlbum(ownedAssets.map(({ id }) => id)),
   };
 
   const Archive: ActionItem = {
@@ -177,10 +188,10 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
   };
 
   const RemoveFromAlbum: ActionItem = {
-    title: $t('remove_from_album'),
+    title: album && isMainAlbum(album) ? $t('remove_from_main_album') : $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && (isAlbumOwner || assetMultiSelectManager.isAllUserOwned),
+    $if: () => !!album && !isInboxAlbum(album) && (isAlbumOwner || assetMultiSelectManager.isAllUserOwned),
     onAction: () => handleBulkRemoveAssetsFromAlbum(assetIds, album!),
   };
 
@@ -238,6 +249,7 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
 
   return {
     AddToAlbum,
+    MoveToMainAlbum,
     Archive,
     ChangeDate,
     ChangeDescription,
@@ -353,10 +365,10 @@ export const getAssetActions = (
   };
 
   const RemoveFromAlbum: ActionItem = {
-    title: $t('remove_from_album'),
+    title: album && isMainAlbum(album) ? $t('remove_from_main_album') : $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && (isOwner || isAlbumOwner),
+    $if: () => !!album && !isInboxAlbum(album) && (isOwner || isAlbumOwner),
     onAction: () => handleRemoveAssetsFromAlbum([asset.id], album!),
   };
 
@@ -850,11 +862,34 @@ const undoArchiveAssets = async (assets: TimelineAsset[]) => {
   );
 };
 
+const handleMoveAssetsToMainAlbum = async (assetIds: string[]) => {
+  const result = (await modalManager.show(MainAlbumPickerModal, { count: assetIds.length })) as
+    { album?: AlbumResponseDto } | undefined;
+  if (!result) {
+    return;
+  }
+
+  if (!result.album) {
+    await modalManager.show(EventCreateModal, { assetIds });
+    assetMultiSelectManager.clear();
+    return;
+  }
+
+  await executeMutation(
+    addAssetsToAlbumsMutation,
+    { albumIds: [result.album.id], assetIds },
+    { onSuccess: () => assetMultiSelectManager.clear() },
+  );
+};
+
 const handleBulkRemoveAssetsFromAlbum = async (assetIds: string[], album: AlbumResponseDto) => {
   const $t = await getFormatter();
+  const prompt = isMainAlbum(album)
+    ? $t('remove_assets_main_album_confirmation', { values: { count: assetIds.length } })
+    : $t('remove_assets_album_confirmation', { values: { count: assetIds.length } });
 
   await handleRemoveAssetsFromAlbum(assetIds, album, {
-    confirm: { prompt: $t('remove_assets_album_confirmation', { values: { count: assetIds.length } }) },
+    confirm: { prompt },
     onSettled: () => assetMultiSelectManager.clear(),
   });
 };

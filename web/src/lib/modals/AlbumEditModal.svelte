@@ -2,6 +2,7 @@
   import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
   import { updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
   import { executeMutation } from '#lib/queries/client.ts';
+  import { isMainAlbum, isRenamableMainAlbum } from '#lib/utils/main-album-utils.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
   import { Field, FormModal, Input, Textarea } from '@immich/ui';
   import { mdiRenameOutline } from '@mdi/js';
@@ -16,6 +17,7 @@
 
   let albumName = $state(album.albumName);
   let description = $state(album.description ?? '');
+  const isNameLocked = isMainAlbum(album) && !isRenamableMainAlbum(album);
 
   const onSubmit = async () => {
     await executeMutation(
@@ -32,7 +34,7 @@
 
     <div class="flex grow flex-col gap-4">
       <Field label={$t('name')}>
-        <Input bind:value={albumName} />
+        <Input bind:value={albumName} disabled={isNameLocked} />
       </Field>
 
       <Field label={$t('description')}>

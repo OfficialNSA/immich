@@ -1,12 +1,11 @@
 <script lang="ts">
   import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
-  import RecentAlbums from '#lib/components/shared-components/side-bar/RecentAlbums.svelte';
   import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
-  import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
+  import { albumsNavExpanded, mainAlbumsNavExpanded } from '#lib/stores/preferences.store.ts';
   import { NavbarGroup, NavbarItem } from '@immich/ui';
   import {
     mdiAccount,
@@ -15,8 +14,11 @@
     mdiAccountOutline,
     mdiArchiveArrowDown,
     mdiArchiveArrowDownOutline,
+    mdiCalendarMonth,
+    mdiCalendarMonthOutline,
     mdiCards,
     mdiCardsOutline,
+    mdiFolderMultipleImage,
     mdiFolderOutline,
     mdiHeart,
     mdiHeartOutline,
@@ -44,7 +46,12 @@
 </script>
 
 <Sidebar ariaLabel={$t('primary')}>
-  <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
+  <NavbarItem
+    title={$t('timeline')}
+    href={Route.photos()}
+    icon={mdiImageMultipleOutline}
+    activeIcon={mdiImageMultiple}
+  />
 
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
 
@@ -77,14 +84,38 @@
 
   <NavbarItem
     title={$t('albums')}
-    href={Route.albums()}
+    href={Route.mainAlbums()}
     icon={{ icon: mdiImageAlbum, flipped: true }}
-    bind:expanded={$recentAlbumsDropdown}
+    isActive={() => false}
+    bind:expanded={$albumsNavExpanded}
   >
     {#snippet items()}
-      <span in:fly={{ y: -20 }} class="hidden md:block">
-        <RecentAlbums />
-      </span>
+      <div in:fly={{ y: -20 }}>
+        <NavbarItem
+          title={$t('main_albums')}
+          href={Route.mainAlbums()}
+          icon={mdiFolderMultipleImage}
+          class="ps-8"
+          bind:expanded={$mainAlbumsNavExpanded}
+        >
+          {#snippet items()}
+            <NavbarItem
+              title={$t('events')}
+              href={Route.events()}
+              icon={mdiCalendarMonthOutline}
+              activeIcon={mdiCalendarMonth}
+              class="ps-14"
+            />
+          {/snippet}
+        </NavbarItem>
+        <NavbarItem
+          title={$t('secondary_albums')}
+          href={Route.albums()}
+          icon={mdiImageMultipleOutline}
+          activeIcon={mdiImageMultiple}
+          class="ps-8"
+        />
+      </div>
     {/snippet}
   </NavbarItem>
 

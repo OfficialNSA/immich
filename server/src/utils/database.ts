@@ -86,6 +86,8 @@ const uniqueIds = (ids: string[]) => [...new Set(ids)];
 
 export const asUuid = (id: string | Expression<string>) => sql<string>`${id}::uuid`;
 
+export const escapeLikePattern = (value: string) => value.replaceAll(/[\\%_]/g, String.raw`\$&`);
+
 export const anyUuid = (ids: string[]) => sql<string>`any(${`{${ids}}`}::uuid[])`;
 
 export const removeUndefinedKeys = <T extends object>(update: T, template: unknown) => {

@@ -52,6 +52,10 @@ export const Route = {
   // buy
   buy: () => '/buy',
 
+  // main albums
+  mainAlbums: () => '/main-albums',
+  events: () => '/events',
+
   // explore
   explore: () => '/explore',
   places: () => '/places',

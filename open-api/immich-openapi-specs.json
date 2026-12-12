@@ -20936,6 +20936,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "folderPath": {
+            "description": "Event folder relative to the library, set when the album is an event",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "hasSharedLink": {
             "description": "Has shared link",
             "type": "boolean"
@@ -23164,6 +23171,12 @@
                 "version": "v4.0.0"
               }
             ]
+          },
+          "eventDate": {
+            "description": "Creates the album as an event folder with this date",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
           }
         },
         "required": [
@@ -24199,6 +24212,9 @@
           "FacialRecognition",
           "FileDelete",
           "FileMigrationQueueAll",
+          "FolderSyncQueueAll",
+          "FolderSyncFiles",
+          "FolderSyncRemove",
           "LibraryDeleteCheck",
           "LibraryDelete",
           "LibraryRemoveAsset",
@@ -35085,6 +35101,12 @@
                 "version": "v4.0.0"
               }
             ]
+          },
+          "eventDate": {
+            "description": "Event date, only for event albums",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
           },
           "isActivityEnabled": {
             "description": "Enable activity feed",

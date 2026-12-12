@@ -846,6 +846,7 @@ describe(LibraryService.name, () => {
         name: JobName.LibraryDeleteCheck,
         data: {},
       });
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.FolderSyncQueueAll });
       expect(mocks.job.queueAll.mock.calls).toEqual([
         [[{ name: JobName.LibrarySyncFilesQueueAll, data: { id: library.id } }]],
       ]);

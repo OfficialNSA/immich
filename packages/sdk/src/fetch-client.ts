@@ -983,6 +983,8 @@ export type AlbumResponseDto = {
     description: string | null;
     /** UTC representation of (local) end date (latest asset) */
     endDate?: string;
+    /** Event folder relative to the library, set when the album is an event */
+    folderPath?: string | null;
     /** Has shared link */
     hasSharedLink: boolean;
     /** Album ID */
@@ -1015,6 +1017,8 @@ export type CreateAlbumDto = {
     assetIds?: string[];
     /** Album description */
     description?: string | null;
+    /** Creates the album as an event folder with this date */
+    eventDate?: string;
 };
 export type AlbumsAddAssetsDto = {
     /** Album IDs */
@@ -1042,6 +1046,8 @@ export type UpdateAlbumDto = {
     albumThumbnailAssetId?: string;
     /** Album description */
     description?: string | null;
+    /** Event date, only for event albums */
+    eventDate?: string;
     /** Enable activity feed */
     isActivityEnabled?: boolean;
     /** Is album pinned */
@@ -8942,6 +8948,9 @@ export enum JobName {
     FacialRecognition = "FacialRecognition",
     FileDelete = "FileDelete",
     FileMigrationQueueAll = "FileMigrationQueueAll",
+    FolderSyncQueueAll = "FolderSyncQueueAll",
+    FolderSyncFiles = "FolderSyncFiles",
+    FolderSyncRemove = "FolderSyncRemove",
     LibraryDeleteCheck = "LibraryDeleteCheck",
     LibraryDelete = "LibraryDelete",
     LibraryRemoveAsset = "LibraryRemoveAsset",
