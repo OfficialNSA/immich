@@ -32,4 +32,4 @@ vite.config.js.timestamp-*
 *.tsbuildInfo
 misc/release/notes.md
 
-deploy/**/.env
+*.env
