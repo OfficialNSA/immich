@@ -7,8 +7,8 @@ services:
     volumes:
       - ${BACKEND_LOCATION}:/data
       - ${BILDER_LOCATION}:/data/library
-      - ${EXTERNAL_LOCATION_2}:/external2:ro
-      - ${EXTERNAL_LOCATION_3}:/external3:ro
+      - ${EXTERNAL_LOCATION_2}:/PhoneBackup:ro
+      - ${EXTERNAL_LOCATION_3}:/GoogleBackup:ro
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
