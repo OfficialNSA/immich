@@ -1,7 +1,15 @@
 <script lang="ts">
+  import ReviewRelatedView from '#lib/components/review/ReviewRelatedView.svelte';
+  import ReviewSeriesView from '#lib/components/review/ReviewSeriesView.svelte';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { analyzeAssetsQuery, prepareAssetsMutation, sortAssetsMutation } from '#lib/queries/review.query.ts';
-  import { ReviewReasonType, type ReviewReasonDto, type ReviewSuggestionDto } from '@immich/sdk';
+  import { locale } from '#lib/stores/preferences.store.ts';
+  import {
+    ReviewReasonType,
+    type ReviewAlbumMatchDto,
+    type ReviewReasonDto,
+    type ReviewSuggestionDto,
+  } from '@immich/sdk';
   import {
     Badge,
     Button,
@@ -17,15 +25,21 @@
   import {
     mdiAccountMultipleOutline,
     mdiCalendarMonthOutline,
+    mdiCalendarSync,
     mdiCheck,
+    mdiClockOutline,
     mdiClose,
     mdiFolderOutline,
     mdiImageFilterHdr,
+    mdiImageMultipleOutline,
+    mdiImagePlusOutline,
+    mdiMagnify,
     mdiMapMarkerOutline,
     mdiPencilOutline,
     mdiRefresh,
     mdiTextBoxOutline,
   } from '@mdi/js';
+  import { Info } from 'luxon';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -40,6 +54,9 @@
 
   let editing = $state<{ index: number; parent: string; name: string }>();
   let sortingPath = $state<string>();
+  let seriesName = $state('');
+  let isSeriesOpen = $state(false);
+  let relatedFolder = $state<string>();
 
   const reasonIcons: Record<ReviewReasonType, string> = {
     [ReviewReasonType.Existing]: mdiFolderOutline,
@@ -49,7 +66,14 @@
     [ReviewReasonType.Scene]: mdiImageFilterHdr,
     [ReviewReasonType.Caption]: mdiTextBoxOutline,
     [ReviewReasonType.Date]: mdiCalendarMonthOutline,
+    [ReviewReasonType.Similar]: mdiImageMultipleOutline,
+    [ReviewReasonType.Schedule]: mdiClockOutline,
+    [ReviewReasonType.Time]: mdiClockOutline,
   };
+
+  const MAX_ALBUM_ROWS = 6;
+
+  let albumSearch = $state('');
 
   const splitPath = (folderPath: string) => {
     const index = folderPath.lastIndexOf('/');
@@ -64,8 +88,57 @@
       .filter(Boolean)
       .join('/');
 
-  const reasonLabel = (reason: ReviewReasonDto) =>
-    reason.type === ReviewReasonType.Existing ? $t('review_existing_folder') : reason.label;
+  const reasonLabel = (reason: ReviewReasonDto) => {
+    switch (reason.type) {
+      case ReviewReasonType.Existing: {
+        return $t('review_existing_folder');
+      }
+      case ReviewReasonType.Similar: {
+        return $t('review_similar', { values: { percent: reason.label } });
+      }
+      case ReviewReasonType.Schedule: {
+        const weekday = Info.weekdays('long', { locale: $locale })[Number(reason.label) - 1] ?? reason.label;
+        return $t('review_same_weekday', { values: { weekday } });
+      }
+      default: {
+        return reason.label;
+      }
+    }
+  };
+
+  const albumRows = $derived.by(() => {
+    if (!analysis) {
+      return [];
+    }
+
+    const terms = albumSearch.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) {
+      const suggested = new Set(analysis.suggestions.map(({ folderPath }) => folderPath));
+      return analysis.albums.filter((album) => !suggested.has(getAlbumTarget(album))).slice(0, MAX_ALBUM_ROWS);
+    }
+
+    return analysis.albums
+      .filter(({ folderPath }) => terms.every((term) => folderPath.toLocaleLowerCase().includes(term)))
+      .slice(0, MAX_ALBUM_ROWS);
+  });
+
+  const toSeriesName = (title: string) =>
+    title
+      .replaceAll(/\[[^\]]*\]/g, ' ')
+      .replaceAll(/\s+/g, ' ')
+      .trim() || title;
+
+  const getAlbumTarget = (album: ReviewAlbumMatchDto) => album.targetFolderPath ?? album.folderPath;
+
+  const openSeries = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (seriesName.trim()) {
+      isSeriesOpen = true;
+    }
+  };
+
+  const formatAlbumDates = (startDate: string | null, endDate: string | null) =>
+    !startDate || startDate === endDate ? (startDate ?? '') : `${startDate} – ${endDate}`;
 
   const missing = $derived.by(() => {
     if (!analysis) {
@@ -130,7 +203,21 @@
 
 <Modal title={$t('review_analyze_title', { values: { count: assetIds.length } })} {onClose} size="large">
   <ModalBody>
-    {#if query.isPending}
+    {#if isSeriesOpen}
+      <ReviewSeriesView
+        {assetIds}
+        seriesName={seriesName.trim()}
+        onBack={() => (isSeriesOpen = false)}
+        onDone={(sortedIds) => onClose({ sortedIds })}
+      />
+    {:else if relatedFolder}
+      <ReviewRelatedView
+        {assetIds}
+        folderPath={relatedFolder}
+        onBack={() => (relatedFolder = undefined)}
+        onDone={(sortedIds) => onClose({ sortedIds })}
+      />
+    {:else if query.isPending}
       <div class="flex flex-col items-center gap-3 py-10">
         <LoadingSpinner size="giant" />
         <Text color="muted">{$t('review_analyzing', { values: { count: assetIds.length } })}</Text>
@@ -214,6 +301,17 @@
                       loading={sortingPath === joinPath(editing.parent, editing.name)}
                     />
                     <IconButton
+                      icon={mdiImagePlusOutline}
+                      variant="ghost"
+                      color="secondary"
+                      shape="round"
+                      aria-label={$t('review_related_add')}
+                      title={$t('review_related_add')}
+                      type="button"
+                      disabled={!editing.name.trim() || !!sortingPath}
+                      onclick={() => editing && (relatedFolder = joinPath(editing.parent, editing.name))}
+                    />
+                    <IconButton
                       icon={mdiClose}
                       variant="ghost"
                       color="secondary"
@@ -246,6 +344,16 @@
                   onclick={() => handleSort(suggestion.folderPath)}
                 />
                 <IconButton
+                  icon={mdiImagePlusOutline}
+                  variant="ghost"
+                  color="secondary"
+                  shape="round"
+                  aria-label={$t('review_related_add')}
+                  title={$t('review_related_add')}
+                  disabled={!!sortingPath}
+                  onclick={() => (relatedFolder = suggestion.folderPath)}
+                />
+                <IconButton
                   icon={mdiPencilOutline}
                   variant="ghost"
                   color="secondary"
@@ -258,6 +366,91 @@
             </div>
           {/each}
         </section>
+
+        <section class="flex flex-col gap-2">
+          <Text fontWeight="semi-bold">{$t('review_series')}</Text>
+          <Text size="small" color="muted">{$t('review_series_description')}</Text>
+          {#if analysis.recurring && seriesName.trim() !== toSeriesName(analysis.recurring.title)}
+            {@const recurring = analysis.recurring}
+            <div>
+              <Button
+                size="tiny"
+                variant="outline"
+                leadingIcon={mdiCalendarSync}
+                onclick={() => (seriesName = toSeriesName(recurring.title))}
+              >
+                {$t('review_series_recurring', { values: { title: recurring.title, count: recurring.count } })}
+              </Button>
+            </div>
+          {/if}
+          <form class="flex items-center gap-2" onsubmit={openSeries}>
+            <div class="grow">
+              <Input
+                bind:value={seriesName}
+                leadingIcon={mdiCalendarSync}
+                placeholder={$t('review_series_name_placeholder')}
+                aria-label={$t('review_series_name')}
+              />
+            </div>
+            <Button type="submit" leadingIcon={mdiMagnify} disabled={!seriesName.trim() || !!sortingPath}>
+              {$t('review_series_search')}
+            </Button>
+          </form>
+        </section>
+
+        {#if analysis.albums.length > 0}
+          <section class="flex flex-col gap-2">
+            <Text fontWeight="semi-bold">{$t('review_choose_album')}</Text>
+            <Input
+              bind:value={albumSearch}
+              leadingIcon={mdiMagnify}
+              placeholder={$t('review_search_albums')}
+              aria-label={$t('review_search_albums')}
+            />
+            {#each albumRows as album (album.id)}
+              <div class="flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-2 dark:border-gray-700">
+                <div class="flex min-w-0 grow flex-col">
+                  <Text size="small" fontWeight="medium" class="truncate">{album.albumName}</Text>
+                  <Text size="tiny" color="muted" class="truncate">
+                    <span class="font-mono">{getAlbumTarget(album)}</span>
+                    · {$t('review_photo_count', { values: { count: album.assetCount } })}
+                    {#if album.startDate}
+                      · {formatAlbumDates(album.startDate, album.endDate)}
+                    {/if}
+                  </Text>
+                </div>
+                {#if album.score > 0}
+                  <Badge size="tiny" shape="round" color={album.score >= 0.35 ? 'primary' : 'secondary'}>
+                    {$t('review_album_match', { values: { percent: Math.round(album.score * 100) } })}
+                  </Badge>
+                {/if}
+                <IconButton
+                  icon={mdiCheck}
+                  color="primary"
+                  shape="round"
+                  size="small"
+                  aria-label={$t('review_accept')}
+                  disabled={!!sortingPath}
+                  loading={sortingPath === getAlbumTarget(album)}
+                  onclick={() => handleSort(getAlbumTarget(album))}
+                />
+                <IconButton
+                  icon={mdiImagePlusOutline}
+                  variant="ghost"
+                  color="secondary"
+                  shape="round"
+                  size="small"
+                  aria-label={$t('review_related_add')}
+                  title={$t('review_related_add')}
+                  disabled={!!sortingPath}
+                  onclick={() => (relatedFolder = getAlbumTarget(album))}
+                />
+              </div>
+            {:else}
+              <Text size="small" color="muted">{$t('review_no_matching_albums')}</Text>
+            {/each}
+          </section>
+        {/if}
 
         {#if analysis.calendarEvents.length > 0 || analysis.people.length > 0 || analysis.places.length > 0 || analysis.scenes.length > 0}
           <section class="grid gap-3 sm:grid-cols-2">

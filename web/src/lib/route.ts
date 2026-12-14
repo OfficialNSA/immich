@@ -54,7 +54,7 @@ export const Route = {
 
   // main albums
   mainAlbums: () => '/main-albums',
-  review: () => '/review',
+  review: (params?: { view?: 'folders'; path?: string }) => '/review' + asQueryString(params),
   events: () => '/events',
 
   // explore

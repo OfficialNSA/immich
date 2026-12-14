@@ -397,6 +397,16 @@ export function withSortedFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, isSo
   });
 }
 
+export function withFolderPathsFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, folderPaths: string[]) {
+  return qb.where((eb) =>
+    eb.or(
+      folderPaths.map((folderPath) =>
+        eb('asset.originalPath', 'like', `${escapeLikePattern(folderPath.replace(/\/+$/, ''))}/%`),
+      ),
+    ),
+  );
+}
+
 export function withCoordinatesFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, hasCoordinates: boolean) {
   return qb.where((eb) =>
     eb.exists(

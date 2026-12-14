@@ -98,4 +98,39 @@ export class CalendarRepository {
       .limit(200)
       .execute();
   }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getEventTitles(ownerId: string) {
+    return this.db
+      .selectFrom('calendar_event')
+      .innerJoin('calendar', 'calendar.id', 'calendar_event.calendarId')
+      .select((eb) => ['calendar_event.title', eb.fn.countAll<number>().as('count')])
+      .where('calendar.ownerId', '=', asUuid(ownerId))
+      .groupBy('calendar_event.title')
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.STRING]] })
+  getEventsByTitles(ownerId: string, titles: string[]) {
+    if (titles.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.db
+      .selectFrom('calendar_event')
+      .innerJoin('calendar', 'calendar.id', 'calendar_event.calendarId')
+      .select([
+        'calendar_event.id',
+        'calendar_event.title',
+        'calendar_event.location',
+        'calendar_event.startAt',
+        'calendar_event.endAt',
+        'calendar_event.isAllDay',
+        'calendar.name as calendarName',
+      ])
+      .where('calendar.ownerId', '=', asUuid(ownerId))
+      .where('calendar_event.title', 'in', titles)
+      .orderBy('calendar_event.startAt', 'asc')
+      .execute();
+  }
 }

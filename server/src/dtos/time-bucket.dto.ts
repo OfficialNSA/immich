@@ -36,6 +36,10 @@ const TimeBucketQueryBaseSchema = z
     isSorted: stringToBool
       .optional()
       .describe('Filter by whether the asset is sorted into a main album (false lists the assets awaiting review)'),
+    folderPaths: z
+      .preprocess((value) => (typeof value === 'string' ? [value] : value), z.array(z.string().min(1)))
+      .optional()
+      .describe('Only include assets whose original file is inside one of these folders'),
     key: z.string().optional(),
     slug: z.string().optional(),
     bbox: z

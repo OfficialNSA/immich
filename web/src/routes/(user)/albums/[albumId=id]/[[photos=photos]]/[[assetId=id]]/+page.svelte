@@ -3,6 +3,7 @@
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
+  import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumMap from '#lib/components/album-page/AlbumMap.svelte';
   import AlbumSummary from '#lib/components/album-page/AlbumSummary.svelte';
   import ActivityStatus from '#lib/components/asset-viewer/ActivityStatus.svelte';
@@ -34,6 +35,7 @@
   import {
     deleteAlbumMutation,
     getAlbumInfoQuery,
+    getAllAlbumsQuery,
     invalidateAlbum,
     updateAlbumInfoMutation,
   } from '#lib/queries/album.query.ts';
@@ -46,6 +48,7 @@
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
+  import { getEventDate, getSeriesMeetings, isMainAlbum } from '#lib/utils/main-album-utils.ts';
   import { isAlbumsRoute, navigate, type AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
   import { AlbumUserRole, AssetVisibility, ReactionType } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton } from '@immich/ui';
@@ -87,7 +90,13 @@
       enabled: isShared,
     })),
     myLike: createQuery(() => ({ ...getMyLikeQuery({ albumId: album.id }), enabled: isShared })),
+    mainAlbums: createQuery(() => ({ ...getAllAlbumsQuery({ isMain: true }), enabled: isMainAlbum(album) })),
   };
+  const meetings = $derived(
+    getSeriesMeetings(album, queries.mainAlbums.data ?? []).toSorted((a, b) =>
+      getEventDate(b).localeCompare(getEventDate(a)),
+    ),
+  );
   const config = $derived(queries.config.data);
   const commentCount = $derived(queries.activityStatistics.data?.comments ?? 0);
   const myLike = $derived(queries.myLike.data ?? null);
@@ -363,6 +372,15 @@
               {/if}
 
               <AlbumDescription id={album.id} {isEditor} description={album.description} />
+
+              {#if meetings.length > 0}
+                <div class="mt-6">
+                  <p class="text-sm font-medium text-gray-500">
+                    {$t('series_meetings', { values: { count: meetings.length } })}
+                  </p>
+                  <AlbumCardGroup albums={meetings} showDateRange showItemCount />
+                </div>
+              {/if}
             </section>
           {/if}
 

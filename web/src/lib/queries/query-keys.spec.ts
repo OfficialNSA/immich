@@ -58,7 +58,13 @@ import {
   getQueuesLegacyQuery,
   getQueuesQuery,
 } from '#lib/queries/queue.query.ts';
-import { analyzeAssetsQuery, getAssetCaptionQuery } from '#lib/queries/review.query.ts';
+import {
+  analyzeAssetsQuery,
+  getAssetCaptionQuery,
+  getReviewFolderAssetsQuery,
+  getReviewFoldersQuery,
+  getReviewSourcesQuery,
+} from '#lib/queries/review.query.ts';
 import {
   getAssetsByCityQuery,
   getExploreDataQuery,
@@ -185,6 +191,9 @@ const queries: Record<string, QueryFactory> = {
   getQueueQuery: () => getQueueQuery(QueueName.ThumbnailGeneration),
   getAssetCaptionQuery: () => getAssetCaptionQuery(id),
   analyzeAssetsQuery: () => analyzeAssetsQuery([id]),
+  getReviewSourcesQuery: () => getReviewSourcesQuery(),
+  getReviewFoldersQuery: () => getReviewFoldersQuery(),
+  getReviewFolderAssetsQuery: () => getReviewFolderAssetsQuery('/data/upload'),
   getSearchSuggestionsQuery: () => getSearchSuggestionsQuery({ $type: SearchSuggestionType.Country }),
   searchPersonQuery: () => searchPersonQuery({ name: 'name' }),
   searchPlacesQuery: () => searchPlacesQuery({ name: 'name' }),

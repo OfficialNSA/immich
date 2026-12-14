@@ -527,8 +527,8 @@ export class AlbumService extends BaseService {
     return this.mapWithMetadata(await this.findOrFail(album.id, auth.user.id));
   }
 
-  private toEventFolder(date: string, name: string) {
-    const target = buildEventFolder(date, name);
+  private toEventFolder(date: string, name: string, series?: string) {
+    const target = buildEventFolder(date, name, series);
     if (!target) {
       throw new BadRequestException('Invalid event date or name');
     }
@@ -547,11 +547,15 @@ export class AlbumService extends BaseService {
     const current = describeMainFolder(folderPath);
     if (current.event) {
       if (dto.albumName === undefined || dto.albumName === album.albumName) {
-        return dto.eventDate ? this.toEventFolder(dto.eventDate, current.event.name) : null;
+        return dto.eventDate ? this.toEventFolder(dto.eventDate, current.event.name, current.event.series) : null;
       }
 
       const typed = parseEventName(dto.albumName);
-      return this.toEventFolder(dto.eventDate ?? typed?.date ?? current.event.date, typed ? typed.name : dto.albumName);
+      return this.toEventFolder(
+        dto.eventDate ?? typed?.date ?? current.event.date,
+        typed ? typed.name : dto.albumName,
+        current.event.series,
+      );
     }
 
     if (dto.eventDate !== undefined) {

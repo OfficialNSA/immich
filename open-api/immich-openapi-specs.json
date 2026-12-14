@@ -12872,6 +12872,105 @@
         ]
       }
     },
+    "/review/folder": {
+      "get": {
+        "description": "Retrieve the photos awaiting review that are directly inside a folder.",
+        "operationId": "getReviewFolderAssets",
+        "parameters": [
+          {
+            "description": "Absolute folder path",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve review folder assets",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "folder.read"
+      }
+    },
+    "/review/folders": {
+      "get": {
+        "description": "Retrieve the folders that contain photos awaiting review.",
+        "operationId": "getReviewFolders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve review folders",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "folder.read"
+      }
+    },
     "/review/prepare": {
       "post": {
         "description": "Queue the missing machine learning jobs of a selection of photos.",
@@ -12911,6 +13010,156 @@
           }
         ],
         "summary": "Prepare photos for analysis",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/related": {
+      "post": {
+        "description": "Find other unsorted photos taken during the same calendar events, close in time, at the same place, with the same people or looking similar.",
+        "operationId": "searchReviewRelated",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRelatedSearchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRelatedResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find photos related to a selection",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/series/search": {
+      "post": {
+        "description": "Group the selected photos into meetings and find other unsorted photos taken during calendar events of the series or on the same weekday and time.",
+        "operationId": "searchReviewSeries",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSeriesSearchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSeriesResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find meetings of a recurring event",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ]
+      }
+    },
+    "/review/series/sort": {
+      "post": {
+        "description": "Sort photos into one folder per meeting below the year and the name of the recurring event.",
+        "operationId": "sortReviewSeries",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSeriesSortDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSeriesSortResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Sort photos into a recurring event",
         "tags": [
           "Review"
         ],
@@ -12970,6 +13219,50 @@
             "version": "v4.0.0"
           }
         ]
+      }
+    },
+    "/review/sources": {
+      "get": {
+        "description": "Retrieve the top level folders that contain photos awaiting review, such as uploads and external libraries.",
+        "operationId": "getReviewSources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewSourceResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve review sources",
+        "tags": [
+          "Review"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "timeline.read"
       }
     },
     "/search/cities": {
@@ -17860,6 +18153,19 @@
             }
           },
           {
+            "description": "Only include assets whose original file is inside one of these folders",
+            "in": "query",
+            "name": "folderPaths",
+            "required": false,
+            "schema": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
@@ -18074,6 +18380,19 @@
             "schema": {
               "example": "11.075683,49.416711,11.117589,49.454875",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only include assets whose original file is inside one of these folders",
+            "in": "query",
+            "name": "folderPaths",
+            "required": false,
+            "schema": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {
@@ -30010,8 +30329,84 @@
         ],
         "type": "object"
       },
+      "ReviewAlbumMatchDto": {
+        "properties": {
+          "albumName": {
+            "description": "Album name",
+            "type": "string"
+          },
+          "assetCount": {
+            "description": "Number of assets in the album",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "endDate": {
+            "description": "Date of the latest asset (YYYY-MM-DD)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folderPath": {
+            "description": "Folder relative to the library",
+            "type": "string"
+          },
+          "id": {
+            "description": "Album ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Signals the score is based on",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReasonDto"
+            },
+            "type": "array"
+          },
+          "score": {
+            "description": "How well the selection fits the album, from 0 to 1",
+            "format": "double",
+            "type": "number"
+          },
+          "startDate": {
+            "description": "Date of the earliest asset (YYYY-MM-DD)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetFolderPath": {
+            "description": "Folder to sort into instead of the album folder, e.g. a new meeting of a recurring event",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "albumName",
+          "assetCount",
+          "endDate",
+          "folderPath",
+          "id",
+          "reasons",
+          "score",
+          "startDate",
+          "targetFolderPath"
+        ],
+        "type": "object"
+      },
       "ReviewAnalysisResponseDto": {
         "properties": {
+          "albums": {
+            "description": "Existing main albums, best match first",
+            "items": {
+              "$ref": "#/components/schemas/ReviewAlbumMatchDto"
+            },
+            "type": "array"
+          },
           "calendarEvents": {
             "description": "Calendar events during the selection",
             "items": {
@@ -30048,6 +30443,17 @@
             },
             "type": "array"
           },
+          "recurring": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewRecurringDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recurring calendar event during the selection"
+          },
           "scenes": {
             "description": "Detected scenes, count is a confidence in percent",
             "items": {
@@ -30067,12 +30473,14 @@
           }
         },
         "required": [
+          "albums",
           "calendarEvents",
           "captions",
           "date",
           "endDate",
           "people",
           "places",
+          "recurring",
           "scenes",
           "status",
           "suggestions"
@@ -30166,6 +30574,48 @@
         ],
         "type": "object"
       },
+      "ReviewMeetingDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Assets taken during the meeting",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date": {
+            "description": "Date of the meeting",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "isCalendarMatch": {
+            "description": "Whether a calendar event of the series covers the meeting",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Suggested name of the meeting, may be empty",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Why the assets belong to the meeting",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReasonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetIds",
+          "date",
+          "isCalendarMatch",
+          "name",
+          "reasons"
+        ],
+        "type": "object"
+      },
       "ReviewPrepareResponseDto": {
         "properties": {
           "queued": {
@@ -30205,9 +30655,319 @@
           "place",
           "scene",
           "caption",
-          "date"
+          "date",
+          "similar",
+          "schedule",
+          "time"
         ],
         "type": "string"
+      },
+      "ReviewRecurringDto": {
+        "properties": {
+          "count": {
+            "description": "Number of calendar events with this title",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Calendar event title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ReviewRelatedAssetDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isSuggested": {
+            "description": "Whether the signals are strong enough to preselect the asset",
+            "type": "boolean"
+          },
+          "localDateTime": {
+            "description": "Local date and time the asset was taken",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Why the asset may belong to the selection",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReasonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "isSuggested",
+          "localDateTime",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "ReviewRelatedResponseDto": {
+        "properties": {
+          "candidates": {
+            "description": "Unsorted assets that may belong to the selection",
+            "items": {
+              "$ref": "#/components/schemas/ReviewRelatedAssetDto"
+            },
+            "type": "array"
+          },
+          "dates": {
+            "description": "Days that were searched",
+            "items": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "eventTitles": {
+            "description": "Calendar events of the selection that were searched",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates",
+          "dates",
+          "eventTitles"
+        ],
+        "type": "object"
+      },
+      "ReviewRelatedSearchDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "folderPath": {
+            "description": "Target folder, its event date is searched as well",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetIds"
+        ],
+        "type": "object"
+      },
+      "ReviewScheduleDto": {
+        "properties": {
+          "from": {
+            "description": "Start time (HH:mm)",
+            "type": "string"
+          },
+          "to": {
+            "description": "End time (HH:mm)",
+            "type": "string"
+          },
+          "weekday": {
+            "description": "ISO weekday, 1 is Monday",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "weekday"
+        ],
+        "type": "object"
+      },
+      "ReviewSeriesMeetingDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "date": {
+            "description": "Date of the meeting",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the meeting, may be empty",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetIds",
+          "date",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ReviewSeriesResponseDto": {
+        "properties": {
+          "calendarTitles": {
+            "description": "Calendar event titles that belong to the series",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "candidates": {
+            "description": "Other meetings found among unsorted assets, newest first",
+            "items": {
+              "$ref": "#/components/schemas/ReviewMeetingDto"
+            },
+            "type": "array"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewScheduleDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Weekday and time of the selected assets"
+          },
+          "selection": {
+            "description": "Meetings of the selected assets",
+            "items": {
+              "$ref": "#/components/schemas/ReviewMeetingDto"
+            },
+            "type": "array"
+          },
+          "seriesName": {
+            "description": "Cleaned name of the recurring event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "calendarTitles",
+          "candidates",
+          "schedule",
+          "selection",
+          "seriesName"
+        ],
+        "type": "object"
+      },
+      "ReviewSeriesSearchDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "seriesName": {
+            "description": "Name of the recurring event, e.g. Jugendtreffen",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetIds",
+          "seriesName"
+        ],
+        "type": "object"
+      },
+      "ReviewSeriesSortDto": {
+        "properties": {
+          "meetings": {
+            "description": "Meetings to create or fill",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSeriesMeetingDto"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          },
+          "seriesName": {
+            "description": "Name of the recurring event, e.g. Jugendtreffen",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "meetings",
+          "seriesName"
+        ],
+        "type": "object"
+      },
+      "ReviewSeriesSortResponseDto": {
+        "properties": {
+          "folderPaths": {
+            "description": "Meeting folders relative to the library",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "results": {
+            "description": "Result per asset",
+            "items": {
+              "properties": {
+                "error": {
+                  "$ref": "#/components/schemas/BulkIdErrorReason"
+                },
+                "errorMessage": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "ID",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+                  "type": "string"
+                },
+                "success": {
+                  "description": "Whether operation succeeded",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "folderPaths",
+          "results"
+        ],
+        "type": "object"
       },
       "ReviewSignalDto": {
         "properties": {
@@ -30303,6 +31063,38 @@
           "albumId",
           "folderPath",
           "results"
+        ],
+        "type": "object"
+      },
+      "ReviewSourceResponseDto": {
+        "properties": {
+          "count": {
+            "description": "Number of assets awaiting review in this folder",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "libraryName": {
+            "description": "External library the folder belongs to",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Folder name",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute folder path of the source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "libraryName",
+          "name",
+          "path"
         ],
         "type": "object"
       },

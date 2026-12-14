@@ -75,6 +75,9 @@ export const QueryKeys = {
   assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
   assetCaption: ({ id }: IdParams) => ['review', 'captions', id],
   reviewAnalysis: (assetIds: string[]) => ['review', 'analyze', assetIds],
+  reviewSources: () => ['review', 'sources'],
+  reviewFolders: () => ['review', 'folders'],
+  reviewFolderAssets: (...params: [{ path: string }?]) => ['review', 'folder', ...params],
 
   // calendars
   calendars: () => ['calendars'],

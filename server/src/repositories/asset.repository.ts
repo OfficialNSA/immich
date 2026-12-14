@@ -49,6 +49,7 @@ import {
   withFacesAndPeople,
   withFilePath,
   withFiles,
+  withFolderPathsFilter,
   withLibrary,
   withOwner,
   withSmartSearch,
@@ -96,6 +97,7 @@ interface AssetBuilderOptions {
   withCoordinates?: boolean;
   hasCoordinates?: boolean;
   isSorted?: boolean;
+  folderPaths?: string[];
   bbox?: BoundingBox;
 }
 
@@ -815,7 +817,8 @@ export class AssetRepository {
           )
           .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
           .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
-          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!)),
+          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!))
+          .$if(!!options.folderPaths?.length, (qb) => withFolderPathsFilter(qb, options.folderPaths!)),
       )
       .selectFrom('asset')
       .select(sql<string>`("timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'))
@@ -910,6 +913,7 @@ export class AssetRepository {
           .$if(options.isFavorite !== undefined, (qb) => qb.where('asset.isFavorite', '=', options.isFavorite!))
           .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
           .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!))
+          .$if(!!options.folderPaths?.length, (qb) => withFolderPathsFilter(qb, options.folderPaths!))
           .$if(!!options.withStacked, (qb) =>
             qb
               .where((eb) =>

@@ -11,6 +11,9 @@ export enum ReviewReasonType {
   Scene = 'scene',
   Caption = 'caption',
   Date = 'date',
+  Similar = 'similar',
+  Schedule = 'schedule',
+  Time = 'time',
 }
 
 const ReviewReasonTypeSchema = z
@@ -53,6 +56,30 @@ const ReviewSuggestionSchema = z
   })
   .meta({ id: 'ReviewSuggestionDto' });
 
+const ReviewAlbumMatchSchema = z
+  .object({
+    id: z.uuidv4().describe('Album ID'),
+    albumName: z.string().describe('Album name'),
+    folderPath: z.string().describe('Folder relative to the library'),
+    assetCount: z.int().describe('Number of assets in the album'),
+    startDate: z.string().nullable().describe('Date of the earliest asset (YYYY-MM-DD)'),
+    endDate: z.string().nullable().describe('Date of the latest asset (YYYY-MM-DD)'),
+    score: z.number().describe('How well the selection fits the album, from 0 to 1').meta({ format: 'double' }),
+    reasons: z.array(ReviewReasonSchema).describe('Signals the score is based on'),
+    targetFolderPath: z
+      .string()
+      .nullable()
+      .describe('Folder to sort into instead of the album folder, e.g. a new meeting of a recurring event'),
+  })
+  .meta({ id: 'ReviewAlbumMatchDto' });
+
+const ReviewRecurringSchema = z
+  .object({
+    title: z.string().describe('Calendar event title'),
+    count: z.int().describe('Number of calendar events with this title'),
+  })
+  .meta({ id: 'ReviewRecurringDto' });
+
 const ReviewSignalSchema = z
   .object({
     label: z.string().describe('Value'),
@@ -93,11 +120,13 @@ export class ReviewAnalysisResponseDto extends createZodDto(
       date: z.string().describe('Date of the earliest selected asset (YYYY-MM-DD)'),
       endDate: z.string().describe('Date of the latest selected asset (YYYY-MM-DD)'),
       suggestions: z.array(ReviewSuggestionSchema).describe('Album suggestions, best first'),
+      albums: z.array(ReviewAlbumMatchSchema).describe('Existing main albums, best match first'),
       calendarEvents: z.array(ReviewCalendarMatchSchema).describe('Calendar events during the selection'),
       people: z.array(ReviewSignalSchema).describe('Named people in the selection'),
       places: z.array(ReviewSignalSchema).describe('Places in the selection'),
       scenes: z.array(ReviewSignalSchema).describe('Detected scenes, count is a confidence in percent'),
       captions: z.array(z.string()).describe('Image descriptions of the selection'),
+      recurring: ReviewRecurringSchema.nullable().describe('Recurring calendar event during the selection'),
       status: ReviewStatusSchema,
     })
     .meta({ id: 'ReviewAnalysisResponseDto' }),
@@ -119,4 +148,120 @@ export class ReviewPrepareResponseDto extends createZodDto(
 
 export class ReviewCaptionResponseDto extends createZodDto(
   z.object({ caption: z.string().nullable().describe('Image description') }).meta({ id: 'ReviewCaptionResponseDto' }),
+) {}
+
+export class ReviewSourceResponseDto extends createZodDto(
+  z
+    .object({
+      path: z.string().describe('Absolute folder path of the source'),
+      name: z.string().describe('Folder name'),
+      libraryName: z.string().nullable().describe('External library the folder belongs to'),
+      count: z.int().describe('Number of assets awaiting review in this folder'),
+    })
+    .meta({ id: 'ReviewSourceResponseDto' }),
+) {}
+
+export class ReviewFolderDto extends createZodDto(
+  z.object({ path: z.string().min(1).describe('Absolute folder path') }).meta({ id: 'ReviewFolderDto' }),
+) {}
+
+const ReviewSeriesNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('Name of the recurring event, e.g. Jugendtreffen');
+
+export class ReviewRelatedSearchDto extends createZodDto(
+  z
+    .object({
+      assetIds: ReviewAssetIdsSchema,
+      folderPath: z.string().min(1).optional().describe('Target folder, its event date is searched as well'),
+    })
+    .meta({ id: 'ReviewRelatedSearchDto' }),
+) {}
+
+const ReviewRelatedAssetSchema = z
+  .object({
+    id: z.uuidv4().describe('Asset ID'),
+    localDateTime: z.string().describe('Local date and time the asset was taken'),
+    reasons: z.array(ReviewReasonSchema).describe('Why the asset may belong to the selection'),
+    isSuggested: z.boolean().describe('Whether the signals are strong enough to preselect the asset'),
+  })
+  .meta({ id: 'ReviewRelatedAssetDto' });
+
+export class ReviewRelatedResponseDto extends createZodDto(
+  z
+    .object({
+      eventTitles: z.array(z.string()).describe('Calendar events of the selection that were searched'),
+      dates: z.array(z.iso.date()).describe('Days that were searched'),
+      candidates: z.array(ReviewRelatedAssetSchema).describe('Unsorted assets that may belong to the selection'),
+    })
+    .meta({ id: 'ReviewRelatedResponseDto' }),
+) {}
+
+export class ReviewSeriesSearchDto extends createZodDto(
+  z
+    .object({ seriesName: ReviewSeriesNameSchema, assetIds: ReviewAssetIdsSchema })
+    .meta({ id: 'ReviewSeriesSearchDto' }),
+) {}
+
+const ReviewMeetingSchema = z
+  .object({
+    date: z.iso.date().describe('Date of the meeting'),
+    name: z.string().describe('Suggested name of the meeting, may be empty'),
+    assetIds: z.array(z.uuidv4()).describe('Assets taken during the meeting'),
+    reasons: z.array(ReviewReasonSchema).describe('Why the assets belong to the meeting'),
+    isCalendarMatch: z.boolean().describe('Whether a calendar event of the series covers the meeting'),
+  })
+  .meta({ id: 'ReviewMeetingDto' });
+
+const ReviewScheduleSchema = z
+  .object({
+    weekday: z.int().min(1).max(7).describe('ISO weekday, 1 is Monday'),
+    from: z.string().describe('Start time (HH:mm)'),
+    to: z.string().describe('End time (HH:mm)'),
+  })
+  .meta({ id: 'ReviewScheduleDto' });
+
+export class ReviewSeriesResponseDto extends createZodDto(
+  z
+    .object({
+      seriesName: z.string().describe('Cleaned name of the recurring event'),
+      selection: z.array(ReviewMeetingSchema).describe('Meetings of the selected assets'),
+      candidates: z.array(ReviewMeetingSchema).describe('Other meetings found among unsorted assets, newest first'),
+      calendarTitles: z.array(z.string()).describe('Calendar event titles that belong to the series'),
+      schedule: ReviewScheduleSchema.nullable().describe('Weekday and time of the selected assets'),
+    })
+    .meta({ id: 'ReviewSeriesResponseDto' }),
+) {}
+
+export class ReviewSeriesSortDto extends createZodDto(
+  z
+    .object({
+      seriesName: ReviewSeriesNameSchema,
+      meetings: z
+        .array(
+          z
+            .object({
+              date: z.iso.date().describe('Date of the meeting'),
+              name: z.string().max(200).describe('Name of the meeting, may be empty'),
+              assetIds: ReviewAssetIdsSchema,
+            })
+            .meta({ id: 'ReviewSeriesMeetingDto' }),
+        )
+        .min(1)
+        .max(500)
+        .describe('Meetings to create or fill'),
+    })
+    .meta({ id: 'ReviewSeriesSortDto' }),
+) {}
+
+export class ReviewSeriesSortResponseDto extends createZodDto(
+  z
+    .object({
+      folderPaths: z.array(z.string()).describe('Meeting folders relative to the library'),
+      results: z.array(BulkIdResponseDto.schema).describe('Result per asset'),
+    })
+    .meta({ id: 'ReviewSeriesSortResponseDto' }),
 ) {}
