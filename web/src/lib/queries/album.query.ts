@@ -5,6 +5,7 @@ import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
 import { findOrFail } from '#lib/utils/array-utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
+import { isEventAlbum, isMainAlbum } from '#lib/utils/main-album-utils.ts';
 import {
   AlbumUserRole,
   BulkIdErrorReason,
@@ -13,6 +14,7 @@ import {
   addUsersToAlbum,
   createAlbum,
   deleteAlbum,
+  dissolveAlbum,
   getAlbumInfo,
   getAlbumMapMarkers,
   getAlbumStatistics,
@@ -30,7 +32,7 @@ import { mutationOptions, queryOptions, type MutationMeta } from '@tanstack/svel
 import type { MessageFormatter } from 'svelte-i18n';
 import { goto } from '$app/navigation';
 
-type AlbumsFilter = { isOwned?: boolean; isShared?: boolean };
+type AlbumsFilter = { isOwned?: boolean; isShared?: boolean; isMain?: boolean; isEvent?: boolean };
 
 const isOwned = (album: AlbumResponseDto) =>
   authManager.authenticated &&
@@ -38,7 +40,9 @@ const isOwned = (album: AlbumResponseDto) =>
 
 const matchesFilter = (filter: AlbumsFilter) => (album: AlbumResponseDto) =>
   (filter.isOwned === undefined || isOwned(album) === filter.isOwned) &&
-  (filter.isShared === undefined || album.shared === filter.isShared);
+  (filter.isShared === undefined || album.shared === filter.isShared) &&
+  (filter.isMain === undefined || isMainAlbum(album) === filter.isMain) &&
+  (filter.isEvent === undefined || isEventAlbum(album) === filter.isEvent);
 
 export const getAllAlbumsQuery = (filter: AlbumsFilter = {}) =>
   queryOptions({
@@ -51,7 +55,10 @@ export const getRecentAlbumsQuery = () =>
   queryOptions({
     ...getAllAlbumsQuery(),
     select: (albums) =>
-      [...albums].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 3),
+      albums
+        .filter((album) => !isMainAlbum(album))
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .slice(0, 3),
   });
 
 export const getAlbumQuery = (id: string) =>
@@ -114,6 +121,15 @@ const defaultMeta: MutationMeta = {
 
 export const updateAlbumInfoMutation = (meta?: MutationMeta) =>
   asMutation(updateAlbumInfo, { onSuccess: onAlbumChange, meta: meta ?? defaultMeta });
+
+export const dissolveAlbumMutation = () =>
+  asMutation(dissolveAlbum, {
+    onSuccess: (_, [{ id }]) => {
+      queryClient.removeQueries({ queryKey: QueryKeys.album({ id }) });
+      return invalidateAlbums();
+    },
+    meta: { success: { toast: 'main_album_dissolved' }, error: { toast: 'errors.unable_to_dissolve_album' } },
+  });
 
 export const deleteAlbumMutation = (meta?: MutationMeta) =>
   asMutation(deleteAlbum, {

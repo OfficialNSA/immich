@@ -1,18 +1,25 @@
 import { TimelineManager } from '../timeline-manager.svelte';
 import type { TimelineMonth } from '../timeline-month.svelte';
 import type { UpdateGeometryOptions } from '../types';
+import { updateBlockGeometry } from './block-layout-support.svelte';
+
+export const MONTH_TITLE_HEIGHT = 36;
 
 export function updateGeometry(timelineManager: TimelineManager, month: TimelineMonth, options: UpdateGeometryOptions) {
   const { invalidateHeight, noDefer = false } = options;
   if (invalidateHeight) {
     month.isHeightActual = false;
   }
+  if (timelineManager.blockLayout) {
+    updateBlockGeometry(timelineManager, month, noDefer);
+    return;
+  }
   if (!month.isLoaded) {
     const viewportWidth = timelineManager.viewportWidth;
     if (!month.isHeightActual) {
       const unwrappedWidth = (3 / 2) * month.assetsCount * timelineManager.rowHeight * (7 / 10);
       const rows = Math.ceil(unwrappedWidth / viewportWidth);
-      const height = timelineManager.headerHeight + Math.max(1, rows) * timelineManager.rowHeight;
+      const height = MONTH_TITLE_HEIGHT + timelineManager.headerHeight + Math.max(1, rows) * timelineManager.rowHeight;
       month.height = height;
     }
     return;
@@ -21,7 +28,7 @@ export function updateGeometry(timelineManager: TimelineManager, month: Timeline
 }
 
 function layoutTimelineMonth(timelineManager: TimelineManager, month: TimelineMonth, noDefer: boolean = false) {
-  let cumulativeHeight = 0;
+  let cumulativeHeight = MONTH_TITLE_HEIGHT;
   let cumulativeWidth = 0;
   let currentRowHeight = 0;
 

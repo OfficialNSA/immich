@@ -1,0 +1,22 @@
+name: immich-remote-ml
+
+services:
+  immich-machine-learning:
+    container_name: immich-machine-learning-remote
+    image: ${IMMICH_ML_IMAGE:-ghcr.io/officialnsa/immich-machine-learning}:${IMMICH_ML_VERSION:-latest-cuda}
+    volumes:
+      - model-cache:/cache
+    ports:
+      - '3003:3003'
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities:
+                - gpu
+    restart: unless-stopped
+
+volumes:
+  model-cache:

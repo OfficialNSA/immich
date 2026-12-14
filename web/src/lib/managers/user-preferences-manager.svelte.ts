@@ -8,7 +8,7 @@ export type MemoriesPreferences = {
 
 class UserPreferencesManager {
   #showDetailPanel = new PersistedLocalStorage<boolean>('asset-viewer-state', false);
-  #showAssetPath = new PersistedLocalStorage<boolean>('asset-viewer-show-path', false);
+  #showAssetPath = new PersistedLocalStorage<boolean>('asset-viewer-show-path', true);
   #showAssetOwners = new PersistedLocalStorage<boolean>('album-show-asset-owners', false);
   #defaultMemories: MemoriesPreferences = { showUpcoming: false, onlyFavorites: false };
   #memories = new PersistedLocalStorage<MemoriesPreferences>(

@@ -30,6 +30,7 @@ export class AlbumFactory {
       createdAt: newDate(),
       deletedAt: null,
       description: 'Album description',
+      folderPath: null,
       isActivityEnabled: false,
       isPinned: false,
       order: AssetOrder.Desc,

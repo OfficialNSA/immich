@@ -1,12 +1,24 @@
 import { ConsoleLogger, Inject, Injectable, Scope } from '@nestjs/common';
 import { isLogLevelEnabled } from '@nestjs/common/services/utils/is-log-level-enabled.util';
 import { ClsService } from 'nestjs-cls';
+import { inspect } from 'node:util';
 import { Telemetry } from 'src/decorators.js';
 import { LogFormat, LogLevel } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { appendJobLog } from 'src/utils/job-context.js';
 
 type LogDetails = any;
 type LogFunction = () => string;
+
+const JOB_LOG_LEVELS = new Set([LogLevel.Log, LogLevel.Warn, LogLevel.Error, LogLevel.Fatal]);
+
+const formatJobLogDetail = (detail: LogDetails) => {
+  if (detail instanceof Error) {
+    return detail.stack ?? detail.message;
+  }
+
+  return typeof detail === 'string' ? detail : inspect(detail, { depth: 3, breakLength: Infinity });
+};
 
 const LOG_LEVELS = [LogLevel.Verbose, LogLevel.Debug, LogLevel.Log, LogLevel.Warn, LogLevel.Error, LogLevel.Fatal];
 
@@ -75,6 +87,7 @@ export class MyConsoleLogger extends ConsoleLogger {
 @Telemetry({ enabled: false })
 export class LoggingRepository {
   private logger: MyConsoleLogger;
+  private context?: string;
 
   constructor(
     @Inject(ClsService) cls: ClsService | undefined,
@@ -108,6 +121,7 @@ export class LoggingRepository {
   }
 
   setContext(context: string) {
+    this.context = context;
     this.logger.setContext(context);
   }
 
@@ -166,6 +180,13 @@ export class LoggingRepository {
   }
 
   private handleMessage(level: LogLevel, message: string | Error, details: LogDetails[]) {
+    if (JOB_LOG_LEVELS.has(level) && this.logger.isLevelEnabled(level)) {
+      const parts = [message, ...details].map((part) => formatJobLogDetail(part));
+      appendJobLog(
+        `${new Date().toISOString()} ${level.toUpperCase()} [${this.context ?? 'Immich'}] ${parts.join(' ')}`,
+      );
+    }
+
     switch (level) {
       case LogLevel.Verbose: {
         this.logger.verbose(message, ...details);

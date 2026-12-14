@@ -1,7 +1,7 @@
 <script lang="ts">
   import { cleanClass } from '#lib';
   import { Route } from '#lib/route.ts';
-  import { asQueueItem } from '#lib/services/queue.service.ts';
+  import { asQueueItem, cancelQueueJobs } from '#lib/services/queue.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { transformToTitleCase } from '#lib/utils.ts';
   import { QueueCommand, type QueueCommandDto, type QueueResponseDto } from '@immich/sdk';
@@ -16,6 +16,7 @@
     mdiPause,
     mdiPlay,
     mdiSelectionSearch,
+    mdiStopCircleOutline,
   } from '@mdi/js';
   import { type Component } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -132,6 +133,12 @@
     {/if}
 
     {#if !disabled && !isIdle}
+      {#if statistics.active > 0}
+        <QueueCardButton color="gray" onClick={() => cancelQueueJobs($t, queue.name)}>
+          <Icon icon={mdiStopCircleOutline} size="24" />
+          <span>{$t('cancel')}</span>
+        </QueueCardButton>
+      {/if}
       {#if waitingCount > 0}
         <QueueCardButton color="gray" onClick={() => onCommand({ command: QueueCommand.Empty, force: false })}>
           <Icon icon={mdiClose} size="24" />

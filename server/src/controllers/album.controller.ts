@@ -99,6 +99,19 @@ export class AlbumController {
     return this.service.delete(auth, id);
   }
 
+  @Post(':id/dissolve')
+  @Authenticated({ permission: Permission.AlbumDelete })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Dissolve a main album',
+    description:
+      'Move all photos of a main album and its subfolders back to review, then delete the album and its folder on disk.',
+    history: new HistoryBuilder().added('v4.0.0'),
+  })
+  dissolveAlbum(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto) {
+    return this.service.dissolve(auth, id);
+  }
+
   @Authenticated({ permission: Permission.AlbumRead, sharedLink: true })
   @Get(':id/map-markers')
   @Endpoint({

@@ -163,6 +163,25 @@ WEBLATE_TO_FLORES200 = {
 }
 
 
+_FLORENCE_MODELS = {
+    "Florence-2-base": "onnx-community/Florence-2-base",
+    "Florence-2-large": "onnx-community/Florence-2-large",
+}
+
+
+def get_caption_repository(model_name: str) -> str:
+    return _FLORENCE_MODELS[clean_name(model_name)]
+
+
+_CAPTION_TEXT_MODELS = {
+    "multilingual-e5-small": "intfloat/multilingual-e5-small",
+}
+
+
+def get_caption_text_repository(model_name: str) -> str:
+    return _CAPTION_TEXT_MODELS[clean_name(model_name)]
+
+
 def get_model_source(model_name: str) -> ModelSource | None:
     cleaned_name = clean_name(model_name)
 
@@ -177,5 +196,11 @@ def get_model_source(model_name: str) -> ModelSource | None:
 
     if cleaned_name in _PADDLE_MODELS:
         return ModelSource.PADDLE
+
+    if cleaned_name in _FLORENCE_MODELS:
+        return ModelSource.FLORENCE
+
+    if cleaned_name in _CAPTION_TEXT_MODELS:
+        return ModelSource.E5
 
     return None

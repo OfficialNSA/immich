@@ -167,6 +167,7 @@ export type AdminConfigJobSettingsDto = {
 };
 export type AdminConfigJobDto = {
     backgroundTask: AdminConfigJobSettingsDto;
+    caption: AdminConfigJobSettingsDto;
     editor: AdminConfigJobSettingsDto;
     faceDetection: AdminConfigJobSettingsDto;
     integrityCheck: AdminConfigJobSettingsDto;
@@ -207,6 +208,14 @@ export type AdminConfigMachineLearningAvailabilityChecksDto = {
     interval: number;
     timeout: number;
 };
+export type AdminConfigCaptionDto = {
+    /** Whether the task is enabled */
+    enabled: boolean;
+    /** Name of the model to use */
+    modelName: string;
+    /** Name of the text model used to search image descriptions */
+    searchModelName: string;
+};
 export type AdminConfigClipDto = {
     /** Whether the task is enabled */
     enabled: boolean;
@@ -245,6 +254,7 @@ export type AdminConfigOcrDto = {
 };
 export type AdminConfigMachineLearningDto = {
     availabilityChecks: AdminConfigMachineLearningAvailabilityChecksDto;
+    caption: AdminConfigCaptionDto;
     clip: AdminConfigClipDto;
     duplicateDetection: AdminConfigDuplicateDetectionDto;
     /** Enabled */
@@ -983,6 +993,8 @@ export type AlbumResponseDto = {
     description: string | null;
     /** UTC representation of (local) end date (latest asset) */
     endDate?: string;
+    /** Event folder relative to the library, set when the album is an event */
+    folderPath?: string | null;
     /** Has shared link */
     hasSharedLink: boolean;
     /** Album ID */
@@ -1015,6 +1027,8 @@ export type CreateAlbumDto = {
     assetIds?: string[];
     /** Album description */
     description?: string | null;
+    /** Creates the album as an event folder with this date */
+    eventDate?: string;
 };
 export type AlbumsAddAssetsDto = {
     /** Album IDs */
@@ -1042,6 +1056,8 @@ export type UpdateAlbumDto = {
     albumThumbnailAssetId?: string;
     /** Album description */
     description?: string | null;
+    /** Event date, only for event albums */
+    eventDate?: string;
     /** Enable activity feed */
     isActivityEnabled?: boolean;
     /** Is album pinned */
@@ -1654,6 +1670,38 @@ export type ValidateAccessTokenResponseDto = {
     /** Authentication status */
     authStatus: boolean;
 };
+export type CalendarResponseDto = {
+    /** Creation date */
+    createdAt: string;
+    /** Number of stored events */
+    eventCount: number;
+    /** Calendar ID */
+    id: string;
+    /** Calendar name */
+    name: string;
+    /** Error of the last import */
+    syncError: string | null;
+    /** Last successful import */
+    syncedAt: string | null;
+    /** iCal address, null for uploaded files */
+    url: string | null;
+};
+export type CalendarCreateDto = {
+    /** Contents of an exported .ics file */
+    ics?: string;
+    /** Calendar name */
+    name: string;
+    /** iCal address, for example the secret address of a Google calendar */
+    url?: string;
+};
+export type CalendarUpdateDto = {
+    /** Contents of an exported .ics file */
+    ics?: string;
+    /** Calendar name */
+    name?: string;
+    /** iCal address, for example the secret address of a Google calendar */
+    url?: string;
+};
 export type ClusterGroupRequestResponseDto = {
     /** Cluster group the user is invited to join */
     clusterGroupId: string;
@@ -1692,6 +1740,10 @@ export type UserConfigImageDto = {
     preview: UserConfigGeneratedImageDto;
     thumbnail: UserConfigGeneratedImageDto;
 };
+export type UserConfigCaptionDto = {
+    /** Whether the task is enabled */
+    enabled: boolean;
+};
 export type UserConfigClipDto = {
     /** Whether the task is enabled */
     enabled: boolean;
@@ -1711,6 +1763,7 @@ export type UserConfigOcrDto = {
     enabled: boolean;
 };
 export type UserConfigMachineLearningDto = {
+    caption: UserConfigCaptionDto;
     clip: UserConfigClipDto;
     duplicateDetection: UserConfigDuplicateDetectionDto;
     /** Enabled */
@@ -1914,6 +1967,7 @@ export type QueueResponseLegacyDto = {
 export type QueuesResponseLegacyDto = {
     backgroundTask: QueueResponseLegacyDto;
     backupDatabase: QueueResponseLegacyDto;
+    caption: QueueResponseLegacyDto;
     duplicateDetection: QueueResponseLegacyDto;
     editor: QueueResponseLegacyDto;
     faceDetection: QueueResponseLegacyDto;
@@ -2414,6 +2468,20 @@ export type QueueUpdateDto = {
     /** Whether to pause the queue */
     isPaused?: boolean;
 };
+export type QueueHistoryResponseDto = {
+    /** Number of active jobs */
+    active: number;
+    /** Time of the recorded change */
+    createdAt: string;
+    /** Number of delayed jobs */
+    delayed: number;
+    /** Number of failed jobs */
+    failed: number;
+    /** Whether the queue was paused */
+    isPaused: boolean;
+    /** Number of waiting jobs */
+    waiting: number;
+};
 export type QueueDeleteDto = {
     /** If true, will also remove failed jobs from the queue. */
     failed?: boolean;
@@ -2423,11 +2491,273 @@ export type QueueJobResponseDto = {
     data: {
         [key: string]: any;
     };
+    /** Reason the job failed */
+    failedReason?: string;
+    /** Timestamp when the job finished */
+    finishedOn?: number;
     /** Job ID */
     id?: string;
     name: JobName;
+    /** Timestamp when the job started processing */
+    processedOn?: number;
+    /** Stack traces of failed attempts */
+    stacktrace?: string[];
+    /** Job status */
+    status?: QueueJobStatus;
     /** Job creation timestamp */
     timestamp: number;
+};
+export type QueueJobCancelDto = {
+    /** Jobs to cancel, all active jobs when omitted */
+    jobIds?: string[];
+};
+export type QueueJobCancelResponseDto = {
+    /** Number of cancelled jobs */
+    count: number;
+};
+export type QueueJobLogsResponseDto = {
+    /** Log lines written while the job was running */
+    logs: string[];
+};
+export type ReviewAnalyzeDto = {
+    /** Asset IDs */
+    assetIds: string[];
+};
+export type ReviewReasonDto = {
+    /** Human readable value, e.g. a calendar event title or a person name */
+    label: string;
+    "type": ReviewReasonType;
+};
+export type ReviewAlbumMatchDto = {
+    /** Album name */
+    albumName: string;
+    /** Number of assets in the album */
+    assetCount: number;
+    /** Date of the latest asset (YYYY-MM-DD) */
+    endDate: string | null;
+    /** Folder relative to the library */
+    folderPath: string;
+    /** Album ID */
+    id: string;
+    /** Signals the score is based on */
+    reasons: ReviewReasonDto[];
+    /** How well the selection fits the album, from 0 to 1 */
+    score: number;
+    /** Date of the earliest asset (YYYY-MM-DD) */
+    startDate: string | null;
+    /** Folder to sort into instead of the album folder, e.g. a new meeting of a recurring event */
+    targetFolderPath: string | null;
+};
+export type ReviewCalendarMatchDto = {
+    /** Calendar name */
+    calendarName: string;
+    /** Number of selected assets taken during the event */
+    count: number;
+    /** End of the event */
+    endAt: string;
+    /** Whether the event lasts all day */
+    isAllDay: boolean;
+    /** Event location */
+    location: string | null;
+    /** Start of the event */
+    startAt: string;
+    /** Event title */
+    title: string;
+};
+export type ReviewSignalDto = {
+    /** Number of selected assets with this value */
+    count: number;
+    /** Value */
+    label: string;
+};
+export type ReviewRecurringDto = {
+    /** Number of calendar events with this title */
+    count: number;
+    /** Calendar event title */
+    title: string;
+};
+export type ReviewStatusDto = {
+    /** Number of connected calendars */
+    calendarCount: number;
+    /** Whether image descriptions are enabled */
+    captionEnabled: boolean;
+    /** Time spent on the analysis */
+    durationMs: number;
+    /** Whether facial recognition is enabled */
+    facesEnabled: boolean;
+    /** Whether CLIP is enabled */
+    smartSearchEnabled: boolean;
+    /** Number of analyzed assets */
+    total: number;
+    /** Assets with an image description */
+    withCaption: number;
+    /** Assets whose faces were detected */
+    withFaces: number;
+    /** Assets with a generated preview */
+    withPreview: number;
+    /** Assets with a CLIP embedding */
+    withSmartSearch: number;
+};
+export type ReviewSuggestionDto = {
+    /** Existing main album with this folder */
+    albumId: string | null;
+    /** Suggested album name */
+    albumName: string;
+    /** Suggested folder relative to the library */
+    folderPath: string;
+    /** Signals this suggestion is based on */
+    reasons: ReviewReasonDto[];
+};
+export type ReviewAnalysisResponseDto = {
+    /** Existing main albums, best match first */
+    albums: ReviewAlbumMatchDto[];
+    /** Calendar events during the selection */
+    calendarEvents: ReviewCalendarMatchDto[];
+    /** Image descriptions of the selection */
+    captions: string[];
+    /** Date of the earliest selected asset (YYYY-MM-DD) */
+    date: string;
+    /** Date of the latest selected asset (YYYY-MM-DD) */
+    endDate: string;
+    /** Named people in the selection */
+    people: ReviewSignalDto[];
+    /** Places in the selection */
+    places: ReviewSignalDto[];
+    /** Recurring calendar event during the selection */
+    recurring: ReviewRecurringDto | null;
+    /** Detected scenes, count is a confidence in percent */
+    scenes: ReviewSignalDto[];
+    status: ReviewStatusDto;
+    /** Album suggestions, best first */
+    suggestions: ReviewSuggestionDto[];
+};
+export type ReviewCaptionResponseDto = {
+    /** Image description */
+    caption: string | null;
+};
+export type ReviewPrepareResponseDto = {
+    /** Number of queued jobs */
+    queued: number;
+};
+export type ReviewRelatedSearchDto = {
+    /** Asset IDs */
+    assetIds: string[];
+    /** Target folder, its event date is searched as well */
+    folderPath?: string;
+};
+export type ReviewRelatedAssetDto = {
+    /** Asset ID */
+    id: string;
+    /** Whether the signals are strong enough to preselect the asset */
+    isSuggested: boolean;
+    /** Local date and time the asset was taken */
+    localDateTime: string;
+    /** Why the asset may belong to the selection */
+    reasons: ReviewReasonDto[];
+};
+export type ReviewRelatedResponseDto = {
+    /** Unsorted assets that may belong to the selection */
+    candidates: ReviewRelatedAssetDto[];
+    /** Days that were searched */
+    dates: string[];
+    /** Calendar events of the selection that were searched */
+    eventTitles: string[];
+};
+export type ReviewSeriesSearchDto = {
+    /** Asset IDs */
+    assetIds: string[];
+    /** Name of the recurring event, e.g. Jugendtreffen */
+    seriesName: string;
+};
+export type ReviewMeetingDto = {
+    /** Assets taken during the meeting */
+    assetIds: string[];
+    /** Date of the meeting */
+    date: string;
+    /** Whether a calendar event of the series covers the meeting */
+    isCalendarMatch: boolean;
+    /** Suggested name of the meeting, may be empty */
+    name: string;
+    /** Why the assets belong to the meeting */
+    reasons: ReviewReasonDto[];
+};
+export type ReviewScheduleDto = {
+    /** Start time (HH:mm) */
+    "from": string;
+    /** End time (HH:mm) */
+    to: string;
+    /** ISO weekday, 1 is Monday */
+    weekday: number;
+};
+export type ReviewSeriesResponseDto = {
+    /** Calendar event titles that belong to the series */
+    calendarTitles: string[];
+    /** Other meetings found among unsorted assets, newest first */
+    candidates: ReviewMeetingDto[];
+    /** Weekday and time of the selected assets */
+    schedule: ReviewScheduleDto | null;
+    /** Meetings of the selected assets */
+    selection: ReviewMeetingDto[];
+    /** Cleaned name of the recurring event */
+    seriesName: string;
+};
+export type ReviewSeriesMeetingDto = {
+    /** Asset IDs */
+    assetIds: string[];
+    /** Date of the meeting */
+    date: string;
+    /** Name of the meeting, may be empty */
+    name: string;
+};
+export type ReviewSeriesSortDto = {
+    /** Meetings to create or fill */
+    meetings: ReviewSeriesMeetingDto[];
+    /** Name of the recurring event, e.g. Jugendtreffen */
+    seriesName: string;
+};
+export type ReviewSeriesSortResponseDto = {
+    /** Meeting folders relative to the library */
+    folderPaths: string[];
+    /** Result per asset */
+    results: {
+        error?: BulkIdErrorReason;
+        errorMessage?: string;
+        /** ID */
+        id: string;
+        /** Whether operation succeeded */
+        success: boolean;
+    }[];
+};
+export type ReviewSortDto = {
+    /** Asset IDs */
+    assetIds: string[];
+    /** Target folder relative to the library, e.g. 2025/2025-09-13 Hochzeit */
+    folderPath: string;
+};
+export type ReviewSortResponseDto = {
+    /** Main album of the target folder */
+    albumId: string | null;
+    /** Target folder relative to the library */
+    folderPath: string;
+    /** Result per asset */
+    results: {
+        error?: BulkIdErrorReason;
+        errorMessage?: string;
+        /** ID */
+        id: string;
+        /** Whether operation succeeded */
+        success: boolean;
+    }[];
+};
+export type ReviewSourceResponseDto = {
+    /** Number of assets awaiting review in this folder */
+    count: number;
+    /** External library the folder belongs to */
+    libraryName: string | null;
+    /** Folder name */
+    name: string;
+    /** Absolute folder path of the source */
+    path: string;
 };
 export type SearchExploreItem = {
     data: AssetResponseDto;
@@ -4810,6 +5140,17 @@ export function addAssetsToAlbum({ id, bulkIdsDto }: {
     })));
 }
 /**
+ * Dissolve a main album
+ */
+export function dissolveAlbum({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/albums/${encodeURIComponent(id)}/dissolve`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
  * Retrieve album map markers
  */
 export function getAlbumMapMarkers({ id, key, slug }: {
@@ -5605,6 +5946,73 @@ export function validateAccessToken(opts?: Oazapfts.RequestOpts) {
         status: 200;
         data: ValidateAccessTokenResponseDto;
     }>("/auth/validateToken", {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Retrieve calendars
+ */
+export function getCalendars(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CalendarResponseDto[];
+    }>("/calendars", {
+        ...opts
+    }));
+}
+/**
+ * Create a calendar
+ */
+export function createCalendar({ calendarCreateDto }: {
+    calendarCreateDto: CalendarCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: CalendarResponseDto;
+    }>("/calendars", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: calendarCreateDto
+    })));
+}
+/**
+ * Delete a calendar
+ */
+export function deleteCalendar({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/calendars/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Update a calendar
+ */
+export function updateCalendar({ id, calendarUpdateDto }: {
+    id: string;
+    calendarUpdateDto: CalendarUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CalendarResponseDto;
+    }>(`/calendars/${encodeURIComponent(id)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: calendarUpdateDto
+    })));
+}
+/**
+ * Refresh a calendar
+ */
+export function syncCalendar({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CalendarResponseDto;
+    }>(`/calendars/${encodeURIComponent(id)}/sync`, {
         ...opts,
         method: "POST"
     }));
@@ -6928,6 +7336,22 @@ export function updateQueue({ name, queueUpdateDto }: {
     })));
 }
 /**
+ * Retrieve queue history
+ */
+export function getQueueHistory({ $from, name }: {
+    $from: string;
+    name: QueueName;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: QueueHistoryResponseDto[];
+    }>(`/queues/${encodeURIComponent(name)}/history${QS.query(QS.explode({
+        "from": $from
+    }))}`, {
+        ...opts
+    }));
+}
+/**
  * Empty a queue
  */
 export function emptyQueue({ name, queueDeleteDto }: {
@@ -6943,7 +7367,8 @@ export function emptyQueue({ name, queueDeleteDto }: {
 /**
  * Retrieve queue jobs
  */
-export function getQueueJobs({ name, status }: {
+export function getQueueJobs({ limit, name, status }: {
+    limit?: number;
     name: QueueName;
     status?: QueueJobStatus[];
 }, opts?: Oazapfts.RequestOpts) {
@@ -6951,8 +7376,179 @@ export function getQueueJobs({ name, status }: {
         status: 200;
         data: QueueJobResponseDto[];
     }>(`/queues/${encodeURIComponent(name)}/jobs${QS.query(QS.explode({
+        limit,
         status
     }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Cancel active queue jobs
+ */
+export function cancelQueueJobs({ name, queueJobCancelDto }: {
+    name: QueueName;
+    queueJobCancelDto: QueueJobCancelDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: QueueJobCancelResponseDto;
+    }>(`/queues/${encodeURIComponent(name)}/jobs/cancel`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: queueJobCancelDto
+    })));
+}
+/**
+ * Retrieve queue job logs
+ */
+export function getQueueJobLogs({ id, name }: {
+    id: string;
+    name: QueueName;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: QueueJobLogsResponseDto;
+    }>(`/queues/${encodeURIComponent(name)}/jobs/${encodeURIComponent(id)}/logs`, {
+        ...opts
+    }));
+}
+/**
+ * Analyze photos
+ */
+export function analyzeAssets({ reviewAnalyzeDto }: {
+    reviewAnalyzeDto: ReviewAnalyzeDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewAnalysisResponseDto;
+    }>("/review/analyze", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewAnalyzeDto
+    })));
+}
+/**
+ * Retrieve an image description
+ */
+export function getAssetCaption({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewCaptionResponseDto;
+    }>(`/review/captions/${encodeURIComponent(id)}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve review folder assets
+ */
+export function getReviewFolderAssets({ path }: {
+    path: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetResponseDto[];
+    }>(`/review/folder${QS.query(QS.explode({
+        path
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve review folders
+ */
+export function getReviewFolders(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: string[];
+    }>("/review/folders", {
+        ...opts
+    }));
+}
+/**
+ * Prepare photos for analysis
+ */
+export function prepareAssetsForReview({ reviewAnalyzeDto }: {
+    reviewAnalyzeDto: ReviewAnalyzeDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewPrepareResponseDto;
+    }>("/review/prepare", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewAnalyzeDto
+    })));
+}
+/**
+ * Find photos related to a selection
+ */
+export function searchReviewRelated({ reviewRelatedSearchDto }: {
+    reviewRelatedSearchDto: ReviewRelatedSearchDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewRelatedResponseDto;
+    }>("/review/related", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewRelatedSearchDto
+    })));
+}
+/**
+ * Find meetings of a recurring event
+ */
+export function searchReviewSeries({ reviewSeriesSearchDto }: {
+    reviewSeriesSearchDto: ReviewSeriesSearchDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewSeriesResponseDto;
+    }>("/review/series/search", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewSeriesSearchDto
+    })));
+}
+/**
+ * Sort photos into a recurring event
+ */
+export function sortReviewSeries({ reviewSeriesSortDto }: {
+    reviewSeriesSortDto: ReviewSeriesSortDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewSeriesSortResponseDto;
+    }>("/review/series/sort", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewSeriesSortDto
+    })));
+}
+/**
+ * Sort photos into a folder
+ */
+export function sortAssets({ reviewSortDto }: {
+    reviewSortDto: ReviewSortDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewSortResponseDto;
+    }>("/review/sort", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: reviewSortDto
+    })));
+}
+/**
+ * Retrieve review sources
+ */
+export function getReviewSources(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ReviewSourceResponseDto[];
+    }>("/review/sources", {
         ...opts
     }));
 }
@@ -7945,11 +8541,13 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, bbox, hasCoordinates, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBucket({ albumId, bbox, folderPaths, hasCoordinates, isFavorite, isSorted, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     bbox?: string;
+    folderPaths?: string[];
     hasCoordinates?: boolean;
     isFavorite?: boolean;
+    isSorted?: boolean;
     isTrashed?: boolean;
     key?: string;
     order?: AssetOrder;
@@ -7970,8 +8568,10 @@ export function getTimeBucket({ albumId, bbox, hasCoordinates, isFavorite, isTra
     }>(`/timeline/bucket${QS.query(QS.explode({
         albumId,
         bbox,
+        folderPaths,
         hasCoordinates,
         isFavorite,
+        isSorted,
         isTrashed,
         key,
         order,
@@ -7992,11 +8592,13 @@ export function getTimeBucket({ albumId, bbox, hasCoordinates, isFavorite, isTra
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, bbox, hasCoordinates, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBuckets({ albumId, bbox, folderPaths, hasCoordinates, isFavorite, isSorted, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     bbox?: string;
+    folderPaths?: string[];
     hasCoordinates?: boolean;
     isFavorite?: boolean;
+    isSorted?: boolean;
     isTrashed?: boolean;
     key?: string;
     order?: AssetOrder;
@@ -8016,8 +8618,10 @@ export function getTimeBuckets({ albumId, bbox, hasCoordinates, isFavorite, isTr
     }>(`/timeline/buckets${QS.query(QS.explode({
         albumId,
         bbox,
+        folderPaths,
         hasCoordinates,
         isFavorite,
+        isSorted,
         isTrashed,
         key,
         order,
@@ -8872,6 +9476,7 @@ export enum QueueName {
     Notifications = "notifications",
     BackupDatabase = "backupDatabase",
     Ocr = "ocr",
+    Caption = "caption",
     Workflow = "workflow",
     IntegrityCheck = "integrityCheck",
     Editor = "editor"
@@ -8942,6 +9547,9 @@ export enum JobName {
     FacialRecognition = "FacialRecognition",
     FileDelete = "FileDelete",
     FileMigrationQueueAll = "FileMigrationQueueAll",
+    FolderSyncQueueAll = "FolderSyncQueueAll",
+    FolderSyncFiles = "FolderSyncFiles",
+    FolderSyncRemove = "FolderSyncRemove",
     LibraryDeleteCheck = "LibraryDeleteCheck",
     LibraryDelete = "LibraryDelete",
     LibraryRemoveAsset = "LibraryRemoveAsset",
@@ -8975,6 +9583,12 @@ export enum JobName {
     VersionCheck = "VersionCheck",
     OcrQueueAll = "OcrQueueAll",
     Ocr = "Ocr",
+    CaptionQueueAll = "CaptionQueueAll",
+    Caption = "Caption",
+    CaptionSearchQueueAll = "CaptionSearchQueueAll",
+    CaptionSearch = "CaptionSearch",
+    CalendarSyncQueueAll = "CalendarSyncQueueAll",
+    CalendarSync = "CalendarSync",
     WorkflowAssetTrigger = "WorkflowAssetTrigger",
     IntegrityUntrackedFilesQueueAll = "IntegrityUntrackedFilesQueueAll",
     IntegrityUntrackedFiles = "IntegrityUntrackedFiles",
@@ -8986,6 +9600,18 @@ export enum JobName {
     IntegrityChecksumFilesRefresh = "IntegrityChecksumFilesRefresh",
     IntegrityDeleteReportType = "IntegrityDeleteReportType",
     IntegrityDeleteReports = "IntegrityDeleteReports"
+}
+export enum ReviewReasonType {
+    Existing = "existing",
+    Calendar = "calendar",
+    People = "people",
+    Place = "place",
+    Scene = "scene",
+    Caption = "caption",
+    Date = "date",
+    Similar = "similar",
+    Schedule = "schedule",
+    Time = "time"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",

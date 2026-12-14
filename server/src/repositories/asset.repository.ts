@@ -36,6 +36,7 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 import {
   anyUuid,
   asUuid,
+  escapeLikePattern,
   hasPeople,
   inSharedAlbum,
   removeUndefinedKeys,
@@ -48,9 +49,11 @@ import {
   withFacesAndPeople,
   withFilePath,
   withFiles,
+  withFolderPathsFilter,
   withLibrary,
   withOwner,
   withSmartSearch,
+  withSortedFilter,
   withTagId,
   withTags,
 } from 'src/utils/database.js';
@@ -93,6 +96,8 @@ interface AssetBuilderOptions {
   visibility?: AssetVisibility;
   withCoordinates?: boolean;
   hasCoordinates?: boolean;
+  isSorted?: boolean;
+  folderPaths?: string[];
   bbox?: BoundingBox;
 }
 
@@ -811,7 +816,9 @@ export class AssetRepository {
             qb.where('asset.duplicateId', options.isDuplicate ? 'is not' : 'is', null),
           )
           .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
-          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!)),
+          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
+          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!))
+          .$if(!!options.folderPaths?.length, (qb) => withFolderPathsFilter(qb, options.folderPaths!)),
       )
       .selectFrom('asset')
       .select(sql<string>`("timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'))
@@ -905,6 +912,8 @@ export class AssetRepository {
           )
           .$if(options.isFavorite !== undefined, (qb) => qb.where('asset.isFavorite', '=', options.isFavorite!))
           .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
+          .$if(options.isSorted !== undefined, (qb) => withSortedFilter(qb, options.isSorted!))
+          .$if(!!options.folderPaths?.length, (qb) => withFolderPathsFilter(qb, options.folderPaths!))
           .$if(!!options.withStacked, (qb) =>
             qb
               .where((eb) =>
@@ -1125,6 +1134,118 @@ export class AssetRepository {
       yield page;
       after = last.originalPath;
     }
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING, DummyValue.STRING] })
+  getFolderSyncScanPage(root: string, after: string) {
+    return this.db
+      .selectFrom('asset')
+      .select(['id', 'originalPath', 'isOffline', 'status', 'fileModifiedAt'])
+      .where('libraryId', 'is', null)
+      .where('originalPath', 'like', `${escapeLikePattern(root)}/%`)
+      .where('originalPath', '>', after)
+      .orderBy('originalPath')
+      .limit(JOBS_LIBRARY_PAGINATION_SIZE)
+      .execute();
+  }
+
+  async *streamFolderSyncScan(root: string) {
+    let after = '';
+    while (true) {
+      const page = await this.getFolderSyncScanPage(root, after);
+      const last = page.at(-1);
+      if (!last) {
+        return;
+      }
+
+      yield page;
+      after = last.originalPath;
+    }
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING] })
+  getForFolderSync(originalPath: string) {
+    return this.db
+      .selectFrom('asset')
+      .select(['id', 'ownerId', 'originalPath', 'isOffline', 'fileModifiedAt'])
+      .where('libraryId', 'is', null)
+      .where('originalPath', '=', originalPath)
+      .limit(1)
+      .executeTakeFirst();
+  }
+
+  private withMainAlbums() {
+    return this.db
+      .selectFrom('asset')
+      .select((eb) => [
+        'asset.id',
+        'asset.ownerId',
+        'asset.originalPath',
+        jsonArrayFrom(
+          eb
+            .selectFrom('album_asset')
+            .innerJoin('album', 'album.id', 'album_asset.albumId')
+            .select(['album.id as albumId', 'album.folderPath'])
+            .$narrowType<{ folderPath: NotNull }>()
+            .whereRef('album_asset.assetId', '=', 'asset.id')
+            .where('album.folderPath', 'is not', null),
+        ).as('mainAlbums'),
+      ])
+      .where('asset.libraryId', 'is', null)
+      .where('asset.deletedAt', 'is', null);
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING, DummyValue.STRING] })
+  getMainAlbumMembershipPage(root: string, after: string) {
+    return this.withMainAlbums()
+      .where('asset.originalPath', 'like', `${escapeLikePattern(root)}/%`)
+      .where('asset.originalPath', '>', after)
+      .orderBy('asset.originalPath')
+      .limit(JOBS_LIBRARY_PAGINATION_SIZE)
+      .execute();
+  }
+
+  async *streamMainAlbumMemberships(root: string) {
+    let after = '';
+    while (true) {
+      const page = await this.getMainAlbumMembershipPage(root, after);
+      const last = page.at(-1);
+      if (!last) {
+        return;
+      }
+
+      yield page;
+      after = last.originalPath;
+    }
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  @ChunkedArray()
+  getMainAlbumMemberships(ids: string[]) {
+    if (ids.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.withMainAlbums().where('asset.id', '=', anyUuid(ids)).execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING, DummyValue.STRING] })
+  async replacePathPrefix(oldPrefix: string, newPrefix: string): Promise<void> {
+    const pattern = `${escapeLikePattern(oldPrefix)}%`;
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('asset')
+        .set({ originalPath: sql<string>`${newPrefix} || substr("originalPath", char_length(${oldPrefix}::text) + 1)` })
+        .where('libraryId', 'is', null)
+        .where('originalPath', 'like', pattern)
+        .execute();
+      await trx
+        .updateTable('asset_file')
+        .set({ path: sql<string>`${newPrefix} || substr("path", char_length(${oldPrefix}::text) + 1)` })
+        .where('type', '=', AssetFileType.Sidecar)
+        .where('path', 'like', pattern)
+        .execute();
+    });
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], DummyValue.DATE] })

@@ -19,8 +19,8 @@
 
   let contextMenuAnchor: HTMLDivElement | undefined = $state();
   const items = $derived.by(() => {
-    const { Edit, Share, Pin, Download, Leave, Delete } = getAlbumActions($t, album);
-    return [Edit, Share, Pin, Download, Leave, Delete];
+    const { Edit, Share, Pin, Download, Leave, Dissolve, Delete } = getAlbumActions($t, album);
+    return [Edit, Share, Pin, Download, Leave, Dissolve, Delete];
   });
 
   const dateLocaleString = (dateString: string) => {

@@ -1,7 +1,12 @@
 import { OpenQueryParam } from '#lib/constants.ts';
 import JobCreateModal from '#lib/modals/JobCreateModal.svelte';
 import { executeMutation } from '#lib/queries/client.ts';
-import { emptyQueueMutation, runQueueCommandLegacyMutation, updateQueueMutation } from '#lib/queries/queue.query.ts';
+import {
+  cancelQueueJobsMutation,
+  emptyQueueMutation,
+  runQueueCommandLegacyMutation,
+  updateQueueMutation,
+} from '#lib/queries/queue.query.ts';
 import { Route } from '#lib/route.ts';
 import type { HeaderButtonActionItem } from '#lib/types.ts';
 import { QueueCommand, QueueName, type QueueResponseDto } from '@immich/sdk';
@@ -24,8 +29,10 @@ import {
   mdiPlay,
   mdiPlus,
   mdiStateMachine,
+  mdiStopCircleOutline,
   mdiTable,
   mdiTagFaces,
+  mdiTextBoxOutline,
   mdiTrashCanOutline,
   mdiTrayFull,
   mdiVideo,
@@ -111,8 +118,21 @@ export const getQueueActions = ($t: MessageFormatter, queue: QueueResponseDto) =
       ),
   };
 
-  return { Pause, Resume, Empty, RemoveFailedJobs };
+  const CancelActive: ActionItem = {
+    icon: mdiStopCircleOutline,
+    color: 'danger',
+    title: $t('admin.cancel_active_jobs'),
+    $if: () => queue.statistics.active > 0,
+    onAction: () => cancelQueueJobs($t, queue.name),
+  };
+
+  return { Pause, Resume, Empty, RemoveFailedJobs, CancelActive };
 };
+
+export const cancelQueueJobs = ($t: MessageFormatter, name: QueueName, jobIds?: string[]) =>
+  executeMutation(cancelQueueJobsMutation, [{ name, queueJobCancelDto: { jobIds } }], {
+    onSuccess: ({ count }) => toastManager.primary($t('admin.cancelled_jobs', { values: { count } })),
+  });
 
 export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): QueueItem => {
   // TODO merge this mapping with data from QueuePanel.svelte
@@ -161,6 +181,11 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       icon: mdiOcr,
       title: $t('admin.machine_learning_ocr'),
       subtitle: $t('admin.ocr_job_description'),
+    },
+    [QueueName.Caption]: {
+      icon: mdiTextBoxOutline,
+      title: $t('admin.machine_learning_caption'),
+      subtitle: $t('admin.caption_job_description'),
     },
     [QueueName.VideoConversion]: {
       icon: mdiVideo,

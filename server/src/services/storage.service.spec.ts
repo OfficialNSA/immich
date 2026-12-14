@@ -199,5 +199,27 @@ describe(StorageService.name, () => {
 
       expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something');
     });
+
+    it('should remove the emptied folders of a main album', async () => {
+      mocks.user.getList.mockResolvedValue([]);
+      mocks.storage.checkFileExists.mockImplementation((folder) => Promise.resolve(folder === '/data/library/2026'));
+
+      await sut.handleDeleteFiles({ files: ['/data/library/2026/2026-10-26 Trip/Day 1/IMG_1.jpg'] });
+
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledWith('/data/library/2026/2026-10-26 Trip/Day 1', true);
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledWith('/data/library/2026/2026-10-26 Trip', true);
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledWith('/data/library/2026', true);
+      expect(mocks.storage.removeEmptyDirs).toHaveBeenCalledTimes(3);
+    });
+
+    it('should keep the folders of uploads and the staging folder', async () => {
+      mocks.user.getList.mockResolvedValue([{ storageLabel: 'admin' }] as any);
+
+      await sut.handleDeleteFiles({
+        files: ['/data/library/admin/2025/01/01/IMG_1.jpg', '/data/library/staging/IMG_2.jpg'],
+      });
+
+      expect(mocks.storage.removeEmptyDirs).not.toHaveBeenCalled();
+    });
   });
 });

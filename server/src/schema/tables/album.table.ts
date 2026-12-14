@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   ForeignKeyColumn,
+  Index,
   PrimaryGeneratedColumn,
   Table,
   Timestamp,
@@ -15,6 +16,7 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table({ name: 'album' })
 @UpdatedAtTrigger('album_updatedAt')
+@Index({ name: 'album_folderPath_idx', columns: ['folderPath'], unique: true })
 export class AlbumTable {
   @PrimaryGeneratedColumn()
   id!: Generated<string>;
@@ -50,6 +52,9 @@ export class AlbumTable {
 
   @Column({ default: AssetOrder.Desc })
   order!: Generated<AssetOrder>;
+
+  @Column({ type: 'text', nullable: true })
+  folderPath!: string | null;
 
   @UpdateIdColumn({ index: true })
   updateId!: Generated<string>;

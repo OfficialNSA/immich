@@ -213,6 +213,14 @@ export interface ILibraryFileJob {
   paths: string[];
 }
 
+export interface IFolderSyncFilesJob {
+  paths: string[];
+}
+
+export interface IFolderSyncRemoveJob extends IFolderSyncFilesJob {
+  delay?: number;
+}
+
 export interface IDeleteFilesJob extends IBaseJob {
   files: Array<string | null | undefined>;
 }
@@ -392,6 +400,11 @@ export type JobItem =
   | { name: JobName.LibraryScanQueueAll; data?: IBaseJob }
   | { name: JobName.LibraryDeleteCheck; data: IBaseJob }
 
+  // Folder Sync
+  | { name: JobName.FolderSyncQueueAll; data?: IBaseJob }
+  | { name: JobName.FolderSyncFiles; data: IFolderSyncFilesJob }
+  | { name: JobName.FolderSyncRemove; data: IFolderSyncRemoveJob }
+
   // Notification
   | { name: JobName.SendMail; data: IEmailJob }
   | { name: JobName.SendApprise; data: IAppriseJob }
@@ -405,6 +418,12 @@ export type JobItem =
   // OCR
   | { name: JobName.OcrQueueAll; data: IBaseJob }
   | { name: JobName.Ocr; data: IEntityJob }
+  | { name: JobName.CaptionQueueAll; data: IBaseJob }
+  | { name: JobName.Caption; data: IEntityJob }
+  | { name: JobName.CaptionSearchQueueAll; data?: { personGroupId?: string } }
+  | { name: JobName.CaptionSearch; data: IEntityJob }
+  | { name: JobName.CalendarSyncQueueAll; data?: IBaseJob }
+  | { name: JobName.CalendarSync; data: IEntityJob }
 
   // Workflow
   | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string; trigger: WorkflowTrigger } }

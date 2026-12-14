@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type ExpressionBuilder, type Insertable, type Kysely, type Updateable } from 'kysely';
+import { sql, type ExpressionBuilder, type Insertable, type Kysely, type NotNull, type Updateable } from 'kysely';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
@@ -8,7 +8,7 @@ import { AlbumUserCreateDto, MapAlbumDto } from 'src/dtos/album.dto.js';
 import { AlbumUserRole } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { AlbumTable } from 'src/schema/tables/album.table.js';
-import { asUuid, dummy, withDefaultVisibility } from 'src/utils/database.js';
+import { asUuid, dummy, escapeLikePattern, withDefaultVisibility } from 'src/utils/database.js';
 
 export interface AlbumAssetCount {
   albumId: string;
@@ -341,6 +341,89 @@ export class AlbumRepository {
       .returning(withSharedLink)
       .returning(withAlbumUsers(authUserId))
       .executeTakeFirstOrThrow();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getAllAssetIds(albumId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select('asset.id')
+      .where('album_asset.albumId', '=', albumId)
+      .where('asset.deletedAt', 'is', null)
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING] })
+  getByFolderPath(folderPath: string) {
+    return this.db
+      .selectFrom('album')
+      .select(['album.id', 'album.albumName', 'album.folderPath'])
+      .where('album.folderPath', '=', folderPath)
+      .executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, { folderPath: DummyValue.STRING, albumName: DummyValue.STRING }] })
+  async updateFolder(id: string, { folderPath, albumName }: { folderPath: string; albumName: string }) {
+    await this.db.updateTable('album').set({ folderPath, albumName }).where('album.id', '=', id).execute();
+  }
+
+  @GenerateSql()
+  getMainAlbums() {
+    return this.db
+      .selectFrom('album')
+      .select(['album.id', 'album.albumName', 'album.folderPath'])
+      .where('album.folderPath', 'is not', null)
+      .$narrowType<{ folderPath: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
+  async updateName(id: string, albumName: string) {
+    await this.db.updateTable('album').set({ albumName }).where('album.id', '=', id).execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.DATE] })
+  getStaleMainAlbums(deletedBefore: Date) {
+    return this.db
+      .selectFrom('album')
+      .select(['album.id', 'album.folderPath'])
+      .where('album.folderPath', 'is not', null)
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('album_asset')
+              .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+              .whereRef('album_asset.albumId', '=', 'album.id')
+              .where((eb) => eb.or([eb('asset.deletedAt', 'is', null), eb('asset.deletedAt', '>', deletedBefore)])),
+          ),
+        ),
+      )
+      .$narrowType<{ folderPath: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING] })
+  getSubfolderAlbums(folderPath: string) {
+    return this.db
+      .selectFrom('album')
+      .select(['album.id', 'album.folderPath'])
+      .where('album.folderPath', 'like', `${escapeLikePattern(folderPath)}/%`)
+      .$narrowType<{ folderPath: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.STRING, DummyValue.STRING] })
+  async replaceFolderPathPrefix(oldFolderPath: string, newFolderPath: string) {
+    await this.db
+      .updateTable('album')
+      .set({
+        folderPath: sql<string>`${newFolderPath} || substr("folderPath", char_length(${oldFolderPath}::text) + 1)`,
+      })
+      .where('album.folderPath', 'like', `${escapeLikePattern(oldFolderPath)}/%`)
+      .execute();
   }
 
   async delete(id: string): Promise<void> {

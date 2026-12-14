@@ -3,6 +3,8 @@ import { Duration } from 'luxon';
 import { readFile } from 'node:fs/promises';
 import { MachineLearningConfig } from 'src/dtos/config.dto.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import type { CaptionPhrase } from 'src/utils/caption.js';
+import { getJobSignal, throwIfJobCancelled } from 'src/utils/job-context.js';
 
 export interface BoundingBox {
   x1: number;
@@ -15,6 +17,7 @@ export enum ModelTask {
   FACIAL_RECOGNITION = 'facial-recognition',
   SEARCH = 'clip',
   OCR = 'ocr',
+  CAPTION = 'caption',
 }
 
 export enum ModelType {
@@ -24,6 +27,7 @@ export enum ModelType {
   TEXTUAL = 'textual',
   VISUAL = 'visual',
   OCR = 'ocr',
+  CAPTION = 'caption',
 }
 
 export type ModelPayload = { imagePath: string } | { text: string };
@@ -58,6 +62,18 @@ export type OcrRequest = {
 };
 export type OcrResponse = { [ModelTask.OCR]: OCR } & VisualResponse;
 
+export type CaptionOptions = ModelOptions & { grounding?: boolean; caption?: string };
+export type CaptionRequest = {
+  [ModelTask.CAPTION]: { [ModelType.CAPTION]: ModelOptions & { options: { grounding: boolean; caption?: string } } };
+};
+export type CaptionResult = { caption: string; phrases: CaptionPhrase[] };
+export type CaptionResponse = { [ModelTask.CAPTION]: CaptionResult } & VisualResponse;
+export type CaptionTextPrefix = 'query' | 'passage';
+export type CaptionTextRequest = {
+  [ModelTask.CAPTION]: { [ModelType.TEXTUAL]: ModelOptions & { options: { prefix: CaptionTextPrefix } } };
+};
+export type CaptionTextResponse = { [ModelTask.CAPTION]: string };
+
 export type FacialRecognitionRequest = {
   [ModelTask.FACIAL_RECOGNITION]: {
     [ModelType.DETECTION]: ModelOptions & { options: { minScore: number } };
@@ -72,7 +88,8 @@ export interface Face {
 }
 
 export type FacialRecognitionResponse = { [ModelTask.FACIAL_RECOGNITION]: Face[] } & VisualResponse;
-export type MachineLearningRequest = ClipVisualRequest | ClipTextualRequest | FacialRecognitionRequest | OcrRequest;
+export type MachineLearningRequest =
+  ClipVisualRequest | ClipTextualRequest | FacialRecognitionRequest | OcrRequest | CaptionRequest | CaptionTextRequest;
 export type TextEncodingOptions = ModelOptions & { language?: string };
 
 @Injectable()
@@ -168,7 +185,11 @@ export class MachineLearningRepository {
       ...this.config.urls.filter((url) => !this.isHealthy(url)),
     ]) {
       try {
-        const response = await fetch(new URL('predict', url), { method: 'POST', body: formData });
+        const response = await fetch(new URL('predict', url), {
+          method: 'POST',
+          body: formData,
+          signal: getJobSignal(),
+        });
         if (response.ok) {
           this.setHealthy(url, true);
           return response.json();
@@ -178,6 +199,7 @@ export class MachineLearningRepository {
           `Machine learning request to "${url}" failed with status ${response.status}: ${response.statusText}`,
         );
       } catch (error: Error | unknown) {
+        throwIfJobCancelled();
         this.logger.warn(`Machine learning request to "${url}" failed`, error);
       }
 
@@ -223,6 +245,18 @@ export class MachineLearningRepository {
     };
     const response = await this.predict<OcrResponse>({ imagePath }, request);
     return response[ModelTask.OCR];
+  }
+
+  async caption(imagePath: string, { modelName, grounding = false, caption }: CaptionOptions) {
+    const request = { [ModelTask.CAPTION]: { [ModelType.CAPTION]: { modelName, options: { grounding, caption } } } };
+    const response = await this.predict<CaptionResponse>({ imagePath }, request);
+    return response[ModelTask.CAPTION];
+  }
+
+  async encodeCaptionText(text: string, { modelName, prefix }: ModelOptions & { prefix: CaptionTextPrefix }) {
+    const request = { [ModelTask.CAPTION]: { [ModelType.TEXTUAL]: { modelName, options: { prefix } } } };
+    const response = await this.predict<CaptionTextResponse>({ text }, request);
+    return response[ModelTask.CAPTION];
   }
 
   private async getFormData(payload: ModelPayload, config: MachineLearningRequest): Promise<FormData> {

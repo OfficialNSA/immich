@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DetailPanelCaption from '#lib/components/asset-viewer/DetailPanelCaption.svelte';
   import DetailPanelDate from '#lib/components/asset-viewer/DetailPanelDate.svelte';
   import DetailPanelDescription from '#lib/components/asset-viewer/DetailPanelDescription.svelte';
   import DetailPanelLocation from '#lib/components/asset-viewer/DetailPanelLocation.svelte';
@@ -139,6 +140,7 @@
     {/if}
 
     <DetailPanelDescription {asset} {isOwner} />
+    <DetailPanelCaption {asset} />
     <DetailPanelStarRating {asset} {isOwner} />
     <DetailPanelPeople {asset} {assetFaces} {isOwner} {previousRoute} />
 

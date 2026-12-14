@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { ErrorMessages } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -14,6 +14,8 @@ import {
 } from 'src/enum.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf, SystemFlags } from 'src/types.js';
+import { getStorageLabels } from 'src/utils/main-album-reconciler.js';
+import { getFolderSyncRoot, isMainFolderPath } from 'src/utils/main-folder.js';
 import { ImmichStartupError } from 'src/utils/misc.js';
 import { detectMediaLocation } from 'src/utils/storage.js';
 
@@ -134,7 +136,38 @@ export class StorageService extends BaseService {
       }
     }
 
+    await this.removeEmptyMainFolders(files);
+
     return JobStatus.Success;
+  }
+
+  private async removeEmptyMainFolders(files: Array<string | null | undefined>) {
+    const root = getFolderSyncRoot();
+    const folders = new Set(
+      files.filter((file): file is string => !!file?.startsWith(`${root}/`)).map((file) => dirname(file)),
+    );
+    if (folders.size === 0) {
+      return;
+    }
+
+    const storageLabels = await getStorageLabels(this.userRepository);
+    for (const folder of folders) {
+      let current = folder;
+      while (current.startsWith(`${root}/`) && isMainFolderPath(relative(root, current), storageLabels)) {
+        try {
+          await this.storageRepository.removeEmptyDirs(current, true);
+        } catch {
+          break;
+        }
+
+        if (await this.storageRepository.checkFileExists(current)) {
+          break;
+        }
+
+        this.logger.log(`Removed empty folder ${current}`);
+        current = dirname(current);
+      }
+    }
   }
 
   private async verifyReadAccess(folder: StorageFolder) {

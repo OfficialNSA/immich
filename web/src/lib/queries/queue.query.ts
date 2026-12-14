@@ -4,9 +4,14 @@ import type { QueueSnapshot } from '#lib/types.ts';
 import {
   ManualJobName,
   QueueCommand,
+  QueueJobStatus,
   QueueName,
+  cancelQueueJobs,
   createJob,
   emptyQueue,
+  getQueueHistory,
+  getQueueJobLogs,
+  getQueueJobs,
   getQueues,
   getQueuesLegacy,
   runQueueCommandLegacy,
@@ -20,6 +25,28 @@ import {
   type MutationFilters,
   type MutationMeta,
 } from '@tanstack/svelte-query';
+
+const QUEUE_SNAPSHOT_LIMIT = 110;
+
+export enum QueueHistoryRange {
+  FiveMinutes = '5m',
+  Hour = '1h',
+  Day = '1d',
+  Week = '1w',
+  Month = '1mo',
+  Year = '1y',
+}
+
+const MINUTE = 60 * 1000;
+
+export const queueHistoryRangeMs: Record<QueueHistoryRange, number> = {
+  [QueueHistoryRange.FiveMinutes]: 5 * MINUTE,
+  [QueueHistoryRange.Hour]: 60 * MINUTE,
+  [QueueHistoryRange.Day]: 24 * 60 * MINUTE,
+  [QueueHistoryRange.Week]: 7 * 24 * 60 * MINUTE,
+  [QueueHistoryRange.Month]: 30 * 24 * 60 * MINUTE,
+  [QueueHistoryRange.Year]: 365 * 24 * 60 * MINUTE,
+};
 
 const findOrFail = (queues: QueueResponseDto[], name: QueueName) => {
   const queue = queues.find((queue) => queue.name === name);
@@ -35,7 +62,7 @@ export const getQueuesQuery = () =>
     queryFn: async ({ signal }) => {
       const queues = await getQueues({ signal });
       queryClient.setQueryData(getQueueSnapshotsQuery().queryKey, (snapshots = []) =>
-        [...snapshots, { timestamp: Date.now(), snapshot: queues }].slice(-30),
+        [...snapshots, { timestamp: Date.now(), snapshot: queues }].slice(-QUEUE_SNAPSHOT_LIMIT),
       );
       return queues;
     },
@@ -64,7 +91,32 @@ export const getQueueQuery = (name: QueueName) =>
     select: (queues) => findOrFail(queues, name),
   });
 
+export const getQueueHistoryQuery = (name: QueueName, range: QueueHistoryRange) =>
+  queryOptions({
+    queryKey: [...QueryKeys.queues(), name, 'history', range],
+    queryFn: ({ signal }) =>
+      getQueueHistory({ name, $from: new Date(Date.now() - queueHistoryRangeMs[range]).toISOString() }, { signal }),
+    refetchInterval: 60_000,
+  });
+
+export const getQueueJobsQuery = (name: QueueName) =>
+  queryOptions({
+    queryKey: [...QueryKeys.queues(), name, 'jobs'],
+    queryFn: ({ signal }) =>
+      getQueueJobs({ name, status: [QueueJobStatus.Active, QueueJobStatus.Failed], limit: 100 }, { signal }),
+    refetchInterval: 3000,
+  });
+
+export const getQueueJobLogsQuery = (name: QueueName, id: string, isActive: boolean) =>
+  queryOptions({
+    queryKey: [...QueryKeys.queues(), name, 'jobs', id, 'logs'],
+    queryFn: ({ signal }) => getQueueJobLogs({ name, id }, { signal }),
+    refetchInterval: isActive ? 3000 : false,
+  });
+
 const invalidateQueues = () => queryClient.invalidateQueries({ queryKey: QueryKeys.queues() });
+
+export const cancelQueueJobsMutation = () => asMutation(cancelQueueJobs, { onSuccess: invalidateQueues });
 
 export const updateQueueMutation = () =>
   asMutation(updateQueue, {

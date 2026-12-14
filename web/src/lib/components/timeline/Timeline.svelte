@@ -22,6 +22,7 @@
     ViewportTopMonth,
   } from '#lib/managers/timeline-manager/types.ts';
   import { assetsSnapshot } from '#lib/managers/timeline-manager/utils.svelte.ts';
+  import { timelineZoomManager } from '#lib/managers/timeline-zoom-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
@@ -34,8 +35,11 @@
     type PersonResponseDto,
     type UserResponseDto,
   } from '@immich/sdk';
+  import { IconButton } from '@immich/ui';
+  import { mdiMinus, mdiPlus } from '@mdi/js';
   import { DateTime } from 'luxon';
-  import { onDestroy, onMount, tick, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import type { UpdatePayload } from 'vite';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -60,6 +64,7 @@
     onEscape?: () => void;
     children?: Snippet;
     empty?: Snippet;
+    controls?: Snippet;
     customThumbnailLayout?: Snippet<[TimelineAsset]>;
     onThumbnailClick?: (
       asset: TimelineAsset,
@@ -91,6 +96,7 @@
     onEscape = () => assetInteraction.clear(),
     children,
     empty,
+    controls,
     customThumbnailLayout,
     onThumbnailClick,
   }: Props = $props();
@@ -121,16 +127,29 @@
   const usingMobileDevice = $derived(mediaQueryManager.pointerCoarse);
 
   $effect(() => {
+    const scale = timelineZoomManager.scale;
+    const blockLayout = scale < 1;
     const layoutOptions = maxMd
       ? {
-          rowHeight: 100,
+          rowHeight: Math.round(100 * scale),
           headerHeight: 32,
+          blockLayout,
         }
       : {
-          rowHeight: 235,
+          rowHeight: Math.round(235 * scale),
           headerHeight: 48,
+          blockLayout,
         };
-    timelineManager.setLayoutOptions(layoutOptions);
+    untrack(() => {
+      const scrollRatio =
+        scrollableElement && timelineManager.totalViewerHeight > 0
+          ? scrollableElement.scrollTop / timelineManager.totalViewerHeight
+          : 0;
+      timelineManager.setLayoutOptions(layoutOptions);
+      if (scrollableElement && scrollRatio > 0) {
+        scrollableElement.scrollTop = scrollRatio * timelineManager.totalViewerHeight;
+      }
+    });
   });
 
   $effect(() => {
@@ -668,6 +687,7 @@
       {:else if timelineMonth.isInOrNearViewport}
         <div
           class="timeline-month"
+          class:block-month={timelineManager.blockLayout}
           style:height={timelineMonth.height + 'px'}
           style:position="absolute"
           style:transform={`translate3d(0,${timelineMonth.top}px,0)`}
@@ -733,6 +753,35 @@
   </section>
 </section>
 
+{#if !isEmpty && !assetViewerManager.isViewing}
+  <div
+    class="fixed bottom-6 z-10 flex flex-col gap-2"
+    style:inset-inline-end={(usingMobileDevice ? 0 : scrubberWidth) + 16 + 'px'}
+  >
+    {@render controls?.()}
+    <IconButton
+      icon={mdiPlus}
+      shape="round"
+      color="secondary"
+      variant="filled"
+      class="shadow-lg"
+      aria-label={$t('zoom_in')}
+      disabled={!timelineZoomManager.canZoomIn}
+      onclick={() => timelineZoomManager.zoomIn()}
+    />
+    <IconButton
+      icon={mdiMinus}
+      shape="round"
+      color="secondary"
+      variant="filled"
+      class="shadow-lg"
+      aria-label={$t('zoom_out')}
+      disabled={!timelineZoomManager.canZoomOut}
+      onclick={() => timelineZoomManager.zoomOut()}
+    />
+  </div>
+{/if}
+
 <Portal target="body">
   {#if assetViewerManager.isViewing}
     <TimelineAssetViewer bind:invisible {timelineManager} {withStacked} {isShared} {album} {person} />
@@ -750,5 +799,9 @@
     transform-style: flat;
     backface-visibility: hidden;
     transform-origin: center center;
+  }
+
+  .timeline-month.block-month {
+    contain: layout size;
   }
 </style>

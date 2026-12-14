@@ -56,6 +56,7 @@ const userConfig = (overrides: Partial<ResponseOf<'getUserConfig'>> = {}): Respo
     duplicateDetection: { enabled: true },
     facialRecognition: { enabled: true, minFaces: 3 },
     ocr: { enabled: true },
+    caption: { enabled: true },
   },
   map: {
     enabled: true,
@@ -208,6 +209,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     library: { concurrency: 5 },
     notifications: { concurrency: 5 },
     ocr: { concurrency: 1 },
+    caption: { concurrency: 1 },
     workflow: { concurrency: 5 },
     editor: { concurrency: 2 },
     integrityCheck: { concurrency: 1 },
@@ -227,6 +229,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
       minRecognitionScore: 0.8,
       maxResolution: 736,
     },
+    caption: { enabled: true, modelName: 'Florence-2-base', searchModelName: 'multilingual-e5-small' },
   },
   map: {
     enabled: true,
@@ -321,6 +324,7 @@ const queues = (): ResponseOf<'getQueuesLegacy'> => ({
   migration: idleQueue(),
   notifications: idleQueue(),
   ocr: idleQueue(),
+  caption: idleQueue(),
   search: idleQueue(),
   sidecar: idleQueue(),
   smartSearch: idleQueue(),

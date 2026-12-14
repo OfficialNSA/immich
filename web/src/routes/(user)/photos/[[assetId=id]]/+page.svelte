@@ -26,13 +26,20 @@
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
-  import { mdiDotsVertical } from '@mdi/js';
+  import { ActionButton, CommandPaletteDefaultProvider, IconButton, ImageCarousel } from '@immich/ui';
+  import { mdiDotsVertical, mdiEyeOffOutline, mdiEyeOutline } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
+  import { persisted } from 'svelte-persisted-store';
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const options = { visibility: AssetVisibility.Timeline, withStacked: true, withPartners: true };
+  const hideUnsorted = persisted('timeline-hide-unsorted', false);
+  const options = $derived({
+    visibility: AssetVisibility.Timeline,
+    withStacked: true,
+    withPartners: true,
+    ...($hideUnsorted ? { isSorted: true } : {}),
+  });
 
   let selectedAssets = $derived(assetMultiSelectManager.assets);
   let isLinkActionAvailable = $derived.by(() => {
@@ -88,6 +95,18 @@
     {#snippet empty()}
       <EmptyPlaceholder text={$t('no_assets_message')} onClick={() => openFileUploadDialog()} class="mx-auto mt-10" />
     {/snippet}
+    {#snippet controls()}
+      <IconButton
+        icon={$hideUnsorted ? mdiEyeOffOutline : mdiEyeOutline}
+        shape="round"
+        color={$hideUnsorted ? 'primary' : 'secondary'}
+        variant="filled"
+        class="shadow-lg"
+        title={$hideUnsorted ? $t('review_show_in_timeline') : $t('review_hide_in_timeline')}
+        aria-label={$hideUnsorted ? $t('review_show_in_timeline') : $t('review_hide_in_timeline')}
+        onclick={() => hideUnsorted.update((hidden) => !hidden)}
+      />
+    {/snippet}
   </Timeline>
 </UserPageLayout>
 
@@ -100,6 +119,7 @@
     <ActionButton action={Actions.CreateSharedLink} />
     <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
     <ActionButton action={Actions.AddToAlbum} />
+    <ActionButton action={Actions.MoveToMainAlbum} />
 
     {#if assetMultiSelectManager.isAllUserOwned}
       <ActionButton action={Actions.Favorite} />

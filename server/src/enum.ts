@@ -897,6 +897,7 @@ export enum QueueName {
   Notification = 'notifications',
   BackupDatabase = 'backupDatabase',
   Ocr = 'ocr',
+  Caption = 'caption',
   Workflow = 'workflow',
   IntegrityCheck = 'integrityCheck',
   Editor = 'editor',
@@ -942,6 +943,10 @@ export enum JobName {
 
   FileDelete = 'FileDelete',
   FileMigrationQueueAll = 'FileMigrationQueueAll',
+
+  FolderSyncQueueAll = 'FolderSyncQueueAll',
+  FolderSyncFiles = 'FolderSyncFiles',
+  FolderSyncRemove = 'FolderSyncRemove',
 
   LibraryDeleteCheck = 'LibraryDeleteCheck',
   LibraryDelete = 'LibraryDelete',
@@ -991,6 +996,14 @@ export enum JobName {
   // OCR
   OcrQueueAll = 'OcrQueueAll',
   Ocr = 'Ocr',
+
+  CaptionQueueAll = 'CaptionQueueAll',
+  Caption = 'Caption',
+  CaptionSearchQueueAll = 'CaptionSearchQueueAll',
+  CaptionSearch = 'CaptionSearch',
+
+  CalendarSyncQueueAll = 'CalendarSyncQueueAll',
+  CalendarSync = 'CalendarSync',
 
   // Workflow
   WorkflowAssetTrigger = 'WorkflowAssetTrigger',
@@ -1050,6 +1063,8 @@ export enum DatabaseLock {
   VersionHistory = 500,
   CLIPDimSize = 512,
   Library = 1337,
+  FolderSyncWatch = 1338,
+  FolderSyncEvents = 1339,
   NightlyJobs = 600,
   PluginImport = 666,
   MediaLocation = 700,
@@ -1062,6 +1077,7 @@ export enum DatabaseLock {
   HlsSessionCleanup = 850,
   FacialRecognition = 900,
   DuplicateDetection = 1000,
+  QueueHistory = 1100,
 }
 
 export enum MaintenanceAction {
@@ -1273,6 +1289,7 @@ export enum CronJob {
   LibraryScan = 'LibraryScan',
   NightlyJobs = 'NightlyJobs',
   VersionCheck = 'VersionCheck',
+  QueueHistory = 'QueueHistory',
 }
 
 export enum ConfigVisibility {
@@ -1300,6 +1317,8 @@ export enum ApiTag {
   Integrity = 'Integrity (admin)',
   Jobs = 'Jobs',
   Libraries = 'Libraries',
+  Calendars = 'Calendars',
+  Review = 'Review',
   Maintenance = 'Maintenance (admin)',
   Map = 'Map',
   Memories = 'Memories',

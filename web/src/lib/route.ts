@@ -52,6 +52,11 @@ export const Route = {
   // buy
   buy: () => '/buy',
 
+  // main albums
+  mainAlbums: () => '/main-albums',
+  review: (params?: { view?: 'folders'; path?: string }) => '/review' + asQueryString(params),
+  events: () => '/events',
+
   // explore
   explore: () => '/explore',
   places: () => '/places',

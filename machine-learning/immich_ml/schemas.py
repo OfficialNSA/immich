@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum
-from typing import Annotated, Any, Protocol, TypeAlias
+from typing import Annotated, Any, Literal, Protocol, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +24,7 @@ class ModelTask(StrEnum):
     FACIAL_RECOGNITION = "facial-recognition"
     SEARCH = "clip"
     OCR = "ocr"
+    CAPTION = "caption"
 
 
 class ModelType(StrEnum):
@@ -31,6 +32,7 @@ class ModelType(StrEnum):
     RECOGNITION = "recognition"
     TEXTUAL = "textual"
     VISUAL = "visual"
+    CAPTION = "caption"
 
 
 class ModelFormat(StrEnum):
@@ -41,9 +43,11 @@ class ModelFormat(StrEnum):
 
 class ModelSource(StrEnum):
     INSIGHTFACE = "insightface"
+    E5 = "e5"
     MCLIP = "mclip"
     OPENCLIP = "openclip"
     PADDLE = "paddle"
+    FLORENCE = "florence"
 
 
 class ModelOrganization(StrEnum):
@@ -155,6 +159,27 @@ class TextDetectionOptions(Options):
 @dataclass(frozen=True)
 class TextRecognitionOptions(Options):
     min_score: Annotated[float, Field(alias="minScore")] = 0.9
+
+
+@dataclass(frozen=True)
+class CaptionOptions(Options):
+    grounding: bool = False
+    caption: str | None = None
+
+
+class CaptionPhrase(TypedDict):
+    phrase: str
+    boxes: list[list[float]]
+
+
+class CaptionOutput(TypedDict):
+    caption: str
+    phrases: list[CaptionPhrase]
+
+
+@dataclass(frozen=True)
+class CaptionTextOptions(Options):
+    prefix: Literal["query", "passage"] = "passage"
 
 
 InferenceResponse = dict[str, Any]

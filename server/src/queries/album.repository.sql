@@ -390,6 +390,88 @@ select
 from
   "album"
 
+-- AlbumRepository.getAllAssetIds
+select
+  "asset"."id"
+from
+  "album_asset"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+where
+  "album_asset"."albumId" = $1
+  and "asset"."deletedAt" is null
+
+-- AlbumRepository.getByFolderPath
+select
+  "album"."id",
+  "album"."albumName",
+  "album"."folderPath"
+from
+  "album"
+where
+  "album"."folderPath" = $1
+
+-- AlbumRepository.updateFolder
+update "album"
+set
+  "folderPath" = $1,
+  "albumName" = $2
+where
+  "album"."id" = $3
+
+-- AlbumRepository.getMainAlbums
+select
+  "album"."id",
+  "album"."albumName",
+  "album"."folderPath"
+from
+  "album"
+where
+  "album"."folderPath" is not null
+
+-- AlbumRepository.updateName
+update "album"
+set
+  "albumName" = $1
+where
+  "album"."id" = $2
+
+-- AlbumRepository.getStaleMainAlbums
+select
+  "album"."id",
+  "album"."folderPath"
+from
+  "album"
+where
+  "album"."folderPath" is not null
+  and not exists (
+    select
+    from
+      "album_asset"
+      inner join "asset" on "asset"."id" = "album_asset"."assetId"
+    where
+      "album_asset"."albumId" = "album"."id"
+      and (
+        "asset"."deletedAt" is null
+        or "asset"."deletedAt" > $1
+      )
+  )
+
+-- AlbumRepository.getSubfolderAlbums
+select
+  "album"."id",
+  "album"."folderPath"
+from
+  "album"
+where
+  "album"."folderPath" like $1
+
+-- AlbumRepository.replaceFolderPathPrefix
+update "album"
+set
+  "folderPath" = $1 || substr("folderPath", char_length($2::text) + 1)
+where
+  "album"."folderPath" like $3
+
 -- AlbumRepository.getContributorCounts
 select
   "asset"."ownerId" as "userId",

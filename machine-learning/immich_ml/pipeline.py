@@ -5,6 +5,8 @@ from typing import Annotated, Any
 from pydantic import ConfigDict, Field, with_config
 
 from .models.base import InferenceEntry, InferenceModel
+from .models.caption.florence import FlorenceCaptioner
+from .models.caption.text import CaptionTextEncoder
 from .models.clip.textual import BaseCLIPTextualEncoder, MClipTextualEncoder, OpenClipTextualEncoder
 from .models.clip.visual import OpenClipVisualEncoder
 from .models.constants import get_model_source
@@ -13,6 +15,8 @@ from .models.facial_recognition.recognition import FaceRecognizer
 from .models.ocr.detection import TextDetector
 from .models.ocr.recognition import TextRecognizer
 from .schemas import (
+    CaptionOptions,
+    CaptionTextOptions,
     FaceDetectionOptions,
     FaceRecognitionOptions,
     ModelSource,
@@ -63,12 +67,20 @@ class Ocr:
 
 @with_config(STRICT)
 @dataclass(frozen=True)
+class Caption:
+    caption: Slot[CaptionOptions] | None = None
+    textual: Slot[CaptionTextOptions] | None = None
+
+
+@with_config(STRICT)
+@dataclass(frozen=True)
 class PipelineRequest:
     clip: Clip = field(default_factory=Clip)
     facial_recognition: Annotated[FacialRecognition, Field(alias="facial-recognition")] = field(
         default_factory=FacialRecognition
     )
     ocr: Ocr = field(default_factory=Ocr)
+    caption: Caption = field(default_factory=Caption)
 
     def entries(self) -> Iterator[InferenceEntry[Any]]:
         if (visual := self.clip.visual) is not None:
@@ -83,3 +95,7 @@ class PipelineRequest:
             yield boxes.entry(TextDetector)
         if (reading := self.ocr.recognition) is not None:
             yield reading.entry(TextRecognizer)
+        if (caption := self.caption.caption) is not None:
+            yield caption.entry(FlorenceCaptioner)
+        if (caption_text := self.caption.textual) is not None:
+            yield caption_text.entry(CaptionTextEncoder)

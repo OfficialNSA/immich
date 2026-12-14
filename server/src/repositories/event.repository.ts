@@ -61,6 +61,9 @@ type EventMap = {
   AssetDeleteAll: [{ assetIds: string[]; userId: string }];
   AssetRestoreAll: [{ assetIds: string[]; userId: string }];
 
+  PersonNameChange: [{ personGroupId: string }];
+  FacesAssign: [{ faceIds: string[] }];
+
   /** a worker receives a job and emits this event to run it */
   JobRun: [QueueName, JobItem];
   /** job pre-hook */
@@ -109,6 +112,8 @@ type EventMap = {
   HlsSessionResult: [{ sessionId: string; error?: string }];
   HlsSessionEnd: [{ sessionId: string }];
 
+  QueueJobCancel: [QueueJobCancelEvent];
+
   // websocket events
   WebsocketConnect: [{ userId: string }];
 
@@ -125,6 +130,11 @@ type JobErrorEvent = { job: JobItem; error: Error | any };
 
 type QueueStartEvent = {
   name: QueueName;
+};
+
+type QueueJobCancelEvent = {
+  queueName: QueueName;
+  jobIds: string[];
 };
 
 type UserEvent = {

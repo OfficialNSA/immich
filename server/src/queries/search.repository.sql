@@ -243,6 +243,37 @@ offset
   $7
 commit
 
+-- SearchRepository.searchSmartWithCaptions
+begin
+set
+  local vchordrq.probes = 1
+select
+  "asset"."id"
+from
+  "asset"
+  inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
+where
+  "asset"."ownerId" = any ($1::uuid[])
+  and "asset"."deletedAt" is null
+order by
+  smart_search.embedding <=> $2
+limit
+  $3
+select
+  "asset"."id",
+  caption_search.embedding <=> $1 as "distance"
+from
+  "asset"
+  inner join "caption_search" on "asset"."id" = "caption_search"."assetId"
+where
+  "asset"."ownerId" = any ($2::uuid[])
+  and "asset"."deletedAt" is null
+order by
+  caption_search.embedding <=> $3
+limit
+  $4
+commit
+
 -- SearchRepository.getEmbedding
 select
   *

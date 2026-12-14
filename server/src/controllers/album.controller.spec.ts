@@ -52,4 +52,23 @@ describe(AlbumController.name, () => {
       expect(service.update).toHaveBeenCalledWith(undefined, id, { description: null });
     });
   });
+
+  describe('POST /albums/:id/dissolve', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).post(`/albums/${factory.uuid()}/dissolve`);
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('should require a uuid', async () => {
+      const { status } = await request(ctx.getHttpServer()).post('/albums/123/dissolve');
+      expect(status).toEqual(400);
+    });
+
+    it('should dissolve the album', async () => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer()).post(`/albums/${id}/dissolve`);
+      expect(status).toEqual(204);
+      expect(service.dissolve).toHaveBeenCalledWith(undefined, id);
+    });
+  });
 });

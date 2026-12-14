@@ -86,6 +86,8 @@ const uniqueIds = (ids: string[]) => [...new Set(ids)];
 
 export const asUuid = (id: string | Expression<string>) => sql<string>`${id}::uuid`;
 
+export const escapeLikePattern = (value: string) => value.replaceAll(/[\\%_]/g, String.raw`\$&`);
+
 export const anyUuid = (ids: string[]) => sql<string>`any(${`{${ids}}`}::uuid[])`;
 
 export const removeUndefinedKeys = <T extends object>(update: T, template: unknown) => {
@@ -377,6 +379,30 @@ export function withTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagId: stri
         .innerJoin('tag_asset', 'tag_asset.tagId', 'tag_closure.id_descendant')
         .whereRef('tag_asset.assetId', '=', 'asset.id')
         .where('tag_closure.id_ancestor', '=', tagId),
+    ),
+  );
+}
+
+export function withSortedFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, isSorted: boolean) {
+  return qb.where((eb) => {
+    const inMainAlbum = eb.exists(
+      eb
+        .selectFrom('album_asset')
+        .innerJoin('album', 'album.id', 'album_asset.albumId')
+        .whereRef('album_asset.assetId', '=', 'asset.id')
+        .where('album.folderPath', 'is not', null)
+        .where('album.deletedAt', 'is', null),
+    );
+    return isSorted ? inMainAlbum : eb.not(inMainAlbum);
+  });
+}
+
+export function withFolderPathsFilter<O>(qb: SelectQueryBuilder<DB, 'asset', O>, folderPaths: string[]) {
+  return qb.where((eb) =>
+    eb.or(
+      folderPaths.map((folderPath) =>
+        eb('asset.originalPath', 'like', `${escapeLikePattern(folderPath.replace(/\/+$/, ''))}/%`),
+      ),
     ),
   );
 }

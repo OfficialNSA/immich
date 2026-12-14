@@ -61,6 +61,8 @@ const storagePresets = [
   '{{make}}/{{model}}/{{lensModel}}/{{filename}}',
 ];
 
+const USER_ID_FOLDER_PATTERN = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
 export interface MoveAssetMetadata {
   storageLabel: string | null;
   filename: string;
@@ -252,6 +254,10 @@ export class StorageTemplateService extends BaseService {
       return;
     }
 
+    if (!this.isTemplateManaged(asset, metadata)) {
+      return;
+    }
+
     return this.databaseRepository.withLock(DatabaseLock.StorageTemplateMigration, async () => {
       const { id, originalPath, checksum, fileSizeInByte } = asset;
       const oldPath = originalPath;
@@ -284,6 +290,16 @@ export class StorageTemplateService extends BaseService {
         this.logger.error(`Problem applying storage template`, error?.stack, { id, oldPath, newPath });
       }
     });
+  }
+
+  private isTemplateManaged(asset: StorageAsset, { storageLabel }: MoveAssetMetadata) {
+    const relativePath = path.relative(StorageCore.getBaseFolder(StorageFolder.Library), asset.originalPath);
+    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+      return true;
+    }
+
+    const [userFolder] = relativePath.split(path.sep);
+    return userFolder === storageLabel || USER_ID_FOLDER_PATTERN.test(userFolder);
   }
 
   private async getTemplatePath(
