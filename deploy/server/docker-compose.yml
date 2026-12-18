@@ -10,10 +10,11 @@ services:
       - ${EXTERNAL_LOCATION_2}:/PhoneBackup:ro
       - ${EXTERNAL_LOCATION_3}:/GoogleBackup:ro
       - /etc/localtime:/etc/localtime:ro
-    env_file:
-      - .env
     environment:
       DB_HOSTNAME: database
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DATABASE_NAME: ${DB_DATABASE_NAME}
       REDIS_HOSTNAME: redis
     ports:
       - '2283:2283'

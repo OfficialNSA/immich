@@ -8,6 +8,16 @@ services:
       - model-cache:/cache
     ports:
       - '3003:3003'
+    environment:
+      MACHINE_LEARNING_WORKERS: 1
+      MACHINE_LEARNING_REQUEST_THREADS: ${ML_REQUEST_THREADS:-2}
+      MACHINE_LEARNING_MODEL_INTER_OP_THREADS: 1
+      MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: ${ML_MODEL_THREADS:-2}
+      MACHINE_LEARNING_MODEL_TTL: ${ML_MODEL_TTL:-300}
+    cpus: ${ML_CPUS:-3}
+    cpu_shares: 256
+    mem_limit: ${ML_MEMORY:-5g}
+    memswap_limit: ${ML_MEMORY:-5g}
     deploy:
       resources:
         reservations:
