@@ -799,6 +799,24 @@ class TestPreparedGraphs:
 
         assert left.value.code == 3
 
+    def test_the_child_reports_a_source_whose_weights_never_finished_downloading(
+        self, tmp_path: Path, mocker: MockerFixture
+    ) -> None:
+        import onnx
+
+        source = linear_graph(tmp_path)
+        onnx.save(onnx.load(source.as_posix()), source.as_posix(), save_as_external_data=True, location="model.data")
+        tmp_path.joinpath("model.data").unlink()
+        request = pickle.dumps(graph_spec(source, ["CoreMLExecutionProvider", "CPUExecutionProvider"]))
+        mocker.patch(
+            "immich_ml.sessions.prepare.sys.stdin", SimpleNamespace(buffer=SimpleNamespace(read=lambda: request))
+        )
+
+        with pytest.raises(SystemExit) as left:
+            prepare_module.main()
+
+        assert left.value.code == 3
+
     def test_packs_the_weights_into_an_artifact_that_gives_the_same_answer(self, tmp_path: Path) -> None:
         spec = graph_spec(linear_graph(tmp_path))
         feed = {"input": np.random.default_rng(1).random((2, 64), dtype=np.float32)}

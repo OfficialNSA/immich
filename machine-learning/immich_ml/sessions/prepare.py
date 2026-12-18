@@ -22,7 +22,7 @@ def main() -> None:
         if fresh(spec) is None:
             try:
                 prepare(spec)
-            except (InvalidProtobuf, NoSuchFile, DecodeError):
+            except (InvalidProtobuf, NoSuchFile, DecodeError, FileNotFoundError):
                 sys.exit(UNREADABLE)
 
 
