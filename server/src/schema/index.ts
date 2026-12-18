@@ -40,6 +40,7 @@ import { ApiKeyTable } from 'src/schema/tables/api-key.table.js';
 import { AssetAuditTable } from 'src/schema/tables/asset-audit.table.js';
 import { AssetAudioTable, AssetKeyframeTable, AssetVideoTable } from 'src/schema/tables/asset-av.table.js';
 import { AssetCaptionTable } from 'src/schema/tables/asset-caption.table.js';
+import { AssetExclusionTable } from 'src/schema/tables/asset-exclusion.table.js';
 import { AssetEditAuditTable } from 'src/schema/tables/asset-edit-audit.table.js';
 import { AssetEditTable } from 'src/schema/tables/asset-edit.table.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
@@ -61,6 +62,7 @@ import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-reques
 import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
 import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
+import { ExcludedFolderTable } from 'src/schema/tables/excluded-folder.table.js';
 import { IgnoredFileTable } from 'src/schema/tables/ignored-file.table.js';
 import { IntegrityReportTable } from 'src/schema/tables/integrity-report.table.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
@@ -118,6 +120,8 @@ export class ImmichDatabase {
     CalendarTable,
     CalendarEventTable,
     IgnoredFileTable,
+    ExcludedFolderTable,
+    AssetExclusionTable,
     AlbumAssetTable,
     AlbumAssetAuditTable,
     AlbumAuditTable,
@@ -237,6 +241,8 @@ export interface DB {
   calendar: CalendarTable;
   calendar_event: CalendarEventTable;
   ignored_file: IgnoredFileTable;
+  excluded_folder: ExcludedFolderTable;
+  asset_exclusion: AssetExclusionTable;
   album_audit: AlbumAuditTable;
   album_asset: AlbumAssetTable;
   album_asset_audit: AlbumAssetAuditTable;

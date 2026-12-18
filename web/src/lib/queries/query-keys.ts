@@ -194,6 +194,7 @@ export const QueryKeys = {
   // folders
   folderAssets: (params: { path?: string }) => ['view', 'folder', params],
   folderPaths: () => ['view', 'folder', 'unique-paths'],
+  folderExclusions: () => ['view', 'folder', 'exclusions'],
 
   // workflows
   workflows: () => ['workflows'],

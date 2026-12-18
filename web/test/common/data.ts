@@ -158,6 +158,8 @@ const suggestionFields: Record<SearchSuggestionType, keyof ExifResponseDto> = {
 };
 
 const exploreRecentsLimit = 12;
+
+const toFolderPath = (path: string) => `/${path.replaceAll(/^\/+|\/+$/g, '')}`;
 const integrityReportPageSize = 50;
 
 type IntegrityReportItem = IntegrityReportResponseDto['items'][number];
@@ -199,6 +201,7 @@ export class MockData {
   private readonly ocr = new Map<string, AssetOcrResponseDto[]>();
   private readonly assetEdits = new Map<string, AssetEditActionItemResponseDto[]>();
   private readonly brokenAssetIds = new Set<string>();
+  private readonly excludedFolders = new Set<string>();
   private readonly sharedLinks = new Map<string, SharedLinkResponseDto>();
   private readonly tags = new Map<string, TagResponseDto>();
   private readonly activities = new Map<string, ActivityResponseDto>();
@@ -1627,16 +1630,35 @@ export class MockData {
   }
 
   uniqueOriginalPaths() {
-    const folders = this.timelineAssets({ visibility: AssetVisibility.Timeline }).map(({ originalPath }) =>
+    const folders = this.visibleFolderAssets().map(({ originalPath }) =>
       originalPath.slice(0, originalPath.lastIndexOf('/')),
     );
     return [...new Set(folders)].sort((a, b) => a.localeCompare(b));
   }
 
   assetsByOriginalPath(path: string) {
-    const folder = `/${path.replaceAll(/^\/+|\/+$/g, '')}`;
-    return this.timelineAssets({ visibility: AssetVisibility.Timeline })
+    const folder = toFolderPath(path);
+    return this.visibleFolderAssets()
       .filter(({ originalPath }) => originalPath.slice(0, originalPath.lastIndexOf('/')) === folder)
       .sort((a, b) => a.originalFileName.localeCompare(b.originalFileName));
+  }
+
+  excludedFolderList() {
+    return [...this.excludedFolders].sort((a, b) => a.localeCompare(b));
+  }
+
+  excludeFolder(path: string) {
+    this.excludedFolders.add(toFolderPath(path));
+  }
+
+  includeFolder(path: string) {
+    this.excludedFolders.delete(toFolderPath(path));
+  }
+
+  private visibleFolderAssets() {
+    const excluded = [...this.excludedFolders];
+    return this.timelineAssets({ visibility: AssetVisibility.Timeline }).filter(({ originalPath }) =>
+      excluded.every((folder) => !originalPath.startsWith(`${folder}/`)),
+    );
   }
 }

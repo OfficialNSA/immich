@@ -416,6 +416,15 @@ export const createHandlers = (data: MockData): Handlers => {
     getAssetsByCity: () => ({ json: data.assetsByCity() }),
     getUniqueOriginalPaths: () => ({ json: data.uniqueOriginalPaths() }),
     getAssetsByOriginalPath: ({ params }) => ({ json: data.assetsByOriginalPath(params.path) }),
+    getExcludedFolders: () => ({ json: data.excludedFolderList() }),
+    excludeFolder: ({ body }) => {
+      data.excludeFolder(body.path);
+      return { status: 204 };
+    },
+    includeFolder: ({ body }) => {
+      data.includeFolder(body.path);
+      return { status: 204 };
+    },
 
     getAllSharedLinks: () => ({ json: data.sharedLinkList() }),
     removeSharedLink: ({ params }) => (data.removeSharedLink(params.id) ? { status: 204 } : notFound),

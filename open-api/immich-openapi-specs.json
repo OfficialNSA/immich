@@ -19693,6 +19693,134 @@
         "x-immich-state": "Stable"
       }
     },
+    "/view/folder/exclusions": {
+      "delete": {
+        "description": "Show the content of a previously excluded folder in Immich again.",
+        "operationId": "includeFolder",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderExclusionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Include an excluded folder",
+        "tags": [
+          "Views"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "asset.update"
+      },
+      "get": {
+        "description": "Retrieve the folders whose content is hidden everywhere in Immich.",
+        "operationId": "getExcludedFolders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve excluded folders",
+        "tags": [
+          "Views"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "folder.read"
+      },
+      "put": {
+        "description": "Hide the content of a folder and its subfolders everywhere in Immich, including review. Files added to the folder later are hidden as well.",
+        "operationId": "excludeFolder",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderExclusionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Exclude a folder",
+        "tags": [
+          "Views"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "asset.update"
+      }
+    },
     "/view/folder/unique-paths": {
       "get": {
         "description": "Retrieve a list of unique folder paths from asset original paths.",
@@ -25163,6 +25291,19 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "FolderExclusionDto": {
+        "properties": {
+          "path": {
+            "description": "Absolute folder path",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
         ],
         "type": "object"
       },

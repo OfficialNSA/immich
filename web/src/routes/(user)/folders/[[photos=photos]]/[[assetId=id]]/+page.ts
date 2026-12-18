@@ -1,16 +1,25 @@
 import { QueryParameter } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { getAssetsByOriginalPathQuery, getFolderTreeQuery } from '#lib/queries/view.query.ts';
+import {
+  getAssetsByOriginalPathQuery,
+  getExcludedFoldersQuery,
+  getUniqueOriginalPathsQuery,
+  toFolderTree,
+} from '#lib/queries/view.query.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
-  const [root, $t] = await Promise.all([queryClient.query(getFolderTreeQuery()), getFormatter()]);
+  const [paths, excludedPaths, $t] = await Promise.all([
+    queryClient.query(getUniqueOriginalPathsQuery()),
+    queryClient.query(getExcludedFoldersQuery()),
+    getFormatter(),
+  ]);
 
-  let tree = root;
+  let tree = toFolderTree(paths, excludedPaths);
   const path = url.searchParams.get(QueryParameter.PATH);
   if (path) {
     tree = tree.traverse(path);

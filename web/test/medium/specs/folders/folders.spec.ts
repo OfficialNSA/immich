@@ -49,4 +49,34 @@ test.describe('folders', () => {
     await expect(app.viewer.root).toBeHidden();
     await expect.poll(app.folders.currentScrollTop).toBe(scrollTopBefore);
   });
+
+  test('excluding a folder from its menu hides it from Immich', async ({ page, data, api, app }) => {
+    const asset = factory.asset({ originalPath: '/library/trip/beach.jpg', originalFileName: 'beach.jpg' });
+    data.addAssets([asset, factory.asset({ originalPath: '/library/home/cat.jpg', originalFileName: 'cat.jpg' })]);
+    await page.goto(Route.folders({ path: '/library' }));
+
+    await app.folders.folderMenuButton('trip').click();
+    await app.folders.menuItem('folder_exclude').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'folder_exclude', exact: true }).click();
+
+    expect(api.excludeFolder).toHaveBeenCalledWith({ body: { path: '/library/trip' } });
+    await app.folders.folderMenuButton('trip').click();
+    await expect(app.folders.menuItem('folder_include')).toBeVisible();
+    await expect(app.folders.menuItem('folder_exclude')).toHaveCount(0);
+  });
+
+  test('making an excluded folder visible again shows its assets', async ({ page, data, api, app }) => {
+    const asset = factory.asset({ originalPath: '/library/trip/beach.jpg', originalFileName: 'beach.jpg' });
+    data.addAssets(asset);
+    data.excludeFolder('/library/trip');
+    await page.goto(Route.folders({ path: '/library/trip' }));
+    await expect(app.folders.excludedHint).toBeVisible();
+    await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+
+    await app.folders.includeButton.click();
+
+    expect(api.includeFolder).toHaveBeenCalledWith({ body: { path: '/library/trip' } });
+    await expect(app.folders.excludedHint).toHaveCount(0);
+    await expect(app.timeline.thumbnail(asset)).toBeVisible();
+  });
 });

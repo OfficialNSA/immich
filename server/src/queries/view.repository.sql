@@ -33,3 +33,111 @@ where
   and "originalPath" not like $4
 order by
   regexp_replace("asset"."originalPath", $5, $6) asc
+
+-- ViewRepository.getExcludedFolders
+select
+  "path"
+from
+  "excluded_folder"
+where
+  "ownerId" = $1::uuid
+order by
+  "path" asc
+
+-- ViewRepository.deleteExcludedFolder
+delete from "excluded_folder"
+where
+  "ownerId" = $1::uuid
+  and "path" = $2
+
+-- ViewRepository.hideExcludedAssets
+with
+  "excluded" as (
+    insert into
+      "asset_exclusion" ("assetId", "visibility")
+    select
+      "asset"."id",
+      "asset"."visibility"
+    from
+      "asset"
+    where
+      "asset"."ownerId" = $1::uuid
+      and "asset"."visibility" != 'hidden'
+      and exists (
+        select
+          1 as "found"
+        from
+          "excluded_folder"
+        where
+          "excluded_folder"."ownerId" = "asset"."ownerId"
+          and starts_with(
+            asset."originalPath",
+            excluded_folder."path" || '/'
+          )
+      )
+    on conflict ("assetId") do nothing
+    returning
+      "assetId"
+  )
+update "asset"
+set
+  "visibility" = $2
+from
+  "excluded"
+where
+  "asset"."id" = "excluded"."assetId"
+returning
+  "asset"."id"
+
+-- ViewRepository.restoreIncludedAssets
+with
+  "restored" as (
+    delete from "asset_exclusion" using "asset"
+    where
+      "asset"."id" = "asset_exclusion"."assetId"
+      and "asset"."ownerId" = $1::uuid
+      and not exists (
+        select
+          1 as "found"
+        from
+          "excluded_folder"
+        where
+          "excluded_folder"."ownerId" = "asset"."ownerId"
+          and starts_with(
+            asset."originalPath",
+            excluded_folder."path" || '/'
+          )
+      )
+    returning
+      "asset_exclusion"."assetId",
+      "asset_exclusion"."visibility"
+  )
+update "asset"
+set
+  "visibility" = case
+    when exists (
+      select
+        1 as "found"
+      from
+        "asset" as "still"
+      where
+        "still"."livePhotoVideoId" = "asset"."id"
+    ) then 'hidden'
+    else "restored"."visibility"
+  end
+from
+  "restored"
+where
+  "asset"."id" = "restored"."assetId"
+returning
+  "asset"."id",
+  "asset"."visibility",
+  exists (
+    select
+      1 as "found"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = 'preview'
+  ) as "hasPreview"

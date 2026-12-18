@@ -108,7 +108,7 @@ import {
 } from '#lib/queries/user.query.ts';
 import {
   getAssetsByOriginalPathQuery,
-  getFolderTreeQuery,
+  getExcludedFoldersQuery,
   getUniqueOriginalPathsQuery,
 } from '#lib/queries/view.query.ts';
 import {
@@ -233,7 +233,7 @@ const queries: Record<string, QueryFactory> = {
   searchUsersQuery: () => searchUsersQuery(),
   getUserQuery: () => getUserQuery(id),
   getUniqueOriginalPathsQuery: () => getUniqueOriginalPathsQuery(),
-  getFolderTreeQuery: () => getFolderTreeQuery(),
+  getExcludedFoldersQuery: () => getExcludedFoldersQuery(),
   getAssetsByOriginalPathQuery: () => getAssetsByOriginalPathQuery('/photos/2024'),
   searchWorkflowsQuery: () => searchWorkflowsQuery(),
   getWorkflowQuery: () => getWorkflowQuery(id),

@@ -5,7 +5,7 @@
   interface Props {
     tree: TreeNode;
     active: string;
-    icons: { default: string; active: string };
+    icons: { default: string; active: string; excluded?: string };
     getLink: (path: string) => string;
   }
 

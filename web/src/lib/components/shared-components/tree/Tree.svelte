@@ -7,7 +7,7 @@
   interface Props {
     node: TreeNode;
     active: string;
-    icons: { default: string; active: string };
+    icons: { default: string; active: string; excluded?: string };
     getLink: (path: string) => string;
   }
 
@@ -36,13 +36,18 @@
   {/if}
   <div class={node.size === 0 ? 'ml-[1.5em]' : ''}>
     <Icon
-      icon={isActive ? icons.active : icons.default}
+      icon={node.isExcluded && icons.excluded ? icons.excluded : isActive ? icons.active : icons.default}
       class={isActive ? 'text-primary' : 'text-gray-400'}
       color={node.color}
       size="20"
     />
   </div>
-  <span class="overflow-hidden ps-1 pt-1 font-mono text-nowrap text-ellipsis whitespace-pre-wrap">{node.value}</span>
+  <span
+    class="overflow-hidden ps-1 pt-1 font-mono text-nowrap text-ellipsis whitespace-pre-wrap"
+    class:opacity-50={node.isExcluded}
+  >
+    {node.value}
+  </span>
 </a>
 
 {#if isOpen}
