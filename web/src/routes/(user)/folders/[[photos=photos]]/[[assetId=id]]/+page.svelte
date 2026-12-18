@@ -17,14 +17,15 @@
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
-  import { getFolderTreeQuery } from '#lib/queries/view.query.ts';
+  import { getExcludedFoldersQuery, getUniqueOriginalPathsQuery, toFolderTree } from '#lib/queries/view.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
+  import { getFolderActions } from '#lib/services/folder.service.ts';
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { joinPaths } from '#lib/utils/tree-utils.ts';
-  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
-  import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
+  import { joinPaths, type TreeNode } from '#lib/utils/tree-utils.ts';
+  import { ActionButton, Alert, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
+  import { mdiDotsVertical, mdiFolder, mdiFolderHidden, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
@@ -35,8 +36,12 @@
 
   let { data }: Props = $props();
 
-  const query = createPreloadedQuery(getFolderTreeQuery);
-  const root = $derived(query.data);
+  const pathsQuery = createPreloadedQuery(getUniqueOriginalPathsQuery);
+  const excludedQuery = createPreloadedQuery(getExcludedFoldersQuery);
+  const root = $derived(toFolderTree(pathsQuery.data, excludedQuery.data));
+
+  const getFolderMenuItems = (folder: TreeNode) => Object.values(getFolderActions($t, folder));
+  const CurrentFolderActions = $derived(getFolderActions($t, data.tree));
 
   const viewport: Viewport = $state({ width: 0, height: 0 });
   let folderScrollContainer: HTMLElement | undefined = $state();
@@ -97,7 +102,7 @@
         <Text class="mb-4 ps-4" size="small">{$t('explorer')}</Text>
         <div class="h-full">
           <TreeItems
-            icons={{ default: mdiFolderOutline, active: mdiFolder }}
+            icons={{ default: mdiFolderOutline, active: mdiFolder, excluded: mdiFolderHidden }}
             tree={root}
             active={data.tree.path}
             getLink={getLinkForPath}
@@ -117,7 +122,19 @@
   <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath} />
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
-    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} onClick={handleNavigateToFolder} />
+    {#if data.tree.isExcluded}
+      <Alert color="secondary" icon={mdiFolderHidden} class="mb-2" title={$t('folder_excluded_description')}>
+        <ActionButton action={CurrentFolderActions.Include} type="button" color="primary" />
+      </Alert>
+    {/if}
+
+    <TreeItemThumbnails
+      items={data.tree.children}
+      icon={mdiFolder}
+      excludedIcon={mdiFolderHidden}
+      onClick={handleNavigateToFolder}
+      getMenuItems={getFolderMenuItems}
+    />
 
     <!-- Assets -->
     {#if data.pathAssets && data.pathAssets.length > 0}

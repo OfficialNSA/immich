@@ -8,6 +8,7 @@ export class TreeNode extends Map<string, TreeNode> {
   path: string;
   parent: TreeNode | null;
   hasAssets: boolean;
+  isExcluded: boolean;
   id: string | undefined;
   color: string | undefined;
   private _parents: TreeNode[] | undefined;
@@ -19,13 +20,17 @@ export class TreeNode extends Map<string, TreeNode> {
     this.parent = parent;
     this.path = path;
     this.hasAssets = false;
+    this.isExcluded = false;
   }
 
-  static fromPaths(paths: string[]) {
+  static fromPaths(paths: string[], excludedPaths: string[] = []) {
     const root = new TreeNode('', '', null);
     for (const path of paths) {
       const current = root.add(path);
       current.hasAssets = true;
+    }
+    for (const path of excludedPaths) {
+      root.add(path).isExcluded = true;
     }
     return root;
   }
@@ -60,7 +65,7 @@ export class TreeNode extends Map<string, TreeNode> {
   }
 
   collapse() {
-    if (this.size === 1 && !this.hasAssets && this.parent !== null) {
+    if (this.size === 1 && !this.hasAssets && !this.isExcluded && this.parent !== null) {
       const child = this.values().next().value!;
       child.value = joinPaths(this.value, child.value);
       child.parent = this.parent;

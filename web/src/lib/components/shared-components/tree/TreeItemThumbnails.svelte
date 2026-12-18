@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { TreeNode } from '#lib/utils/tree-utils.ts';
-  import { Icon } from '@immich/ui';
+  import { ContextMenuButton, Icon, type MenuItems } from '@immich/ui';
+  import { t } from 'svelte-i18n';
 
   interface Props {
     items: TreeNode[];
     icon: string;
+    excludedIcon?: string;
     onClick: (path: string) => void;
+    getMenuItems?: (item: TreeNode) => MenuItems;
   }
 
-  let { items, icon, onClick }: Props = $props();
+  let { items, icon, excludedIcon = icon, onClick, getMenuItems }: Props = $props();
 </script>
 
 {#if items.length > 0}
@@ -17,17 +20,35 @@
   >
     <!-- eslint-disable-next-line svelte/require-each-key -->
     {#each items as item}
-      <button
-        class="flex flex-col place-items-center gap-2 rounded-xl px-4 py-2 hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
-        onclick={() => onClick(item.value)}
-        title={item.value}
-        type="button"
-      >
-        <Icon {icon} class="text-primary" size="64" />
-        <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">
-          {item.value}
-        </p>
-      </button>
+      <div class="relative">
+        <button
+          class="flex w-full flex-col place-items-center gap-2 rounded-xl px-4 py-2 hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
+          class:opacity-50={item.isExcluded}
+          onclick={() => onClick(item.value)}
+          title={item.isExcluded ? `${item.value}\n${$t('folder_excluded_description')}` : item.value}
+          type="button"
+        >
+          <Icon
+            icon={item.isExcluded ? excludedIcon : icon}
+            class={item.isExcluded ? 'text-gray-500' : 'text-primary'}
+            size="64"
+          />
+          <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">
+            {item.value}
+          </p>
+        </button>
+        {#if getMenuItems}
+          <div class="absolute inset-e-1 top-1">
+            <ContextMenuButton
+              translations={{ open_menu: $t('show_folder_options') }}
+              position="top-right"
+              variant="ghost"
+              size="small"
+              items={getMenuItems(item)}
+            />
+          </div>
+        {/if}
+      </div>
     {/each}
   </div>
 {/if}

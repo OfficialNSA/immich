@@ -63,6 +63,8 @@ export const Resource = {
 
   queue: ({ name }: { name: QueueName }) => `/queues/${name}`,
 
+  review: () => '/review',
+
   search: () => '/search',
   searchPerson: () => '/search/person',
 

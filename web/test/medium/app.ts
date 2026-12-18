@@ -487,9 +487,16 @@ const createTimeline = (page: Page, data: MockData) => {
 const createFolders = (page: Page) => {
   const content = page.locator('section', { has: page.locator('[data-thumbnail-focus-container]') }).last();
   const currentScrollTop = () => content.evaluate((element) => element.scrollTop);
+  const folder = (name: string) => page.getByRole('button', { name, exact: true });
 
   return {
     currentScrollTop,
+    folder,
+    folderMenuButton: (name: string) =>
+      folder(name).locator('..').getByRole('button', { name: 'show_folder_options', exact: true }),
+    menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
+    excludedHint: page.getByText('folder_excluded_description', { exact: true }),
+    includeButton: page.getByRole('main').getByRole('button', { name: 'folder_include', exact: true }),
 
     scrollTop: async () => {
       await expect.poll(currentScrollTop).toBeGreaterThan(0);

@@ -3760,6 +3760,10 @@ export type CreateProfileImageResponseDto = {
     /** User ID */
     userId: string;
 };
+export type FolderExclusionDto = {
+    /** Absolute folder path */
+    path: string;
+};
 export type WorkflowStepDto = {
     /** Step configuration */
     config: {
@@ -8893,6 +8897,41 @@ export function getAssetsByOriginalPath({ path }: {
     }))}`, {
         ...opts
     }));
+}
+/**
+ * Include an excluded folder
+ */
+export function includeFolder({ folderExclusionDto }: {
+    folderExclusionDto: FolderExclusionDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/view/folder/exclusions", oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: folderExclusionDto
+    })));
+}
+/**
+ * Retrieve excluded folders
+ */
+export function getExcludedFolders(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: string[];
+    }>("/view/folder/exclusions", {
+        ...opts
+    }));
+}
+/**
+ * Exclude a folder
+ */
+export function excludeFolder({ folderExclusionDto }: {
+    folderExclusionDto: FolderExclusionDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/view/folder/exclusions", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: folderExclusionDto
+    })));
 }
 /**
  * Retrieve unique paths

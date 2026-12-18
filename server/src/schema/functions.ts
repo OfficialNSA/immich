@@ -337,6 +337,66 @@ export const asset_face_update_asset_state = registerFunction({
     END`,
 });
 
+export const asset_folder_exclusion_insert = registerFunction({
+  name: 'asset_folder_exclusion_insert',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      WITH excluded AS (
+        INSERT INTO asset_exclusion ("assetId", "visibility")
+        SELECT inserted_asset."id", inserted_asset."visibility"
+        FROM inserted_asset
+        WHERE inserted_asset."visibility" != 'hidden'
+          AND EXISTS (
+            SELECT FROM excluded_folder
+            WHERE excluded_folder."ownerId" = inserted_asset."ownerId"
+              AND starts_with(inserted_asset."originalPath", excluded_folder."path" || '/')
+          )
+        ON CONFLICT ("assetId") DO NOTHING
+        RETURNING "assetId"
+      )
+      UPDATE asset
+      SET "visibility" = 'hidden'
+      FROM excluded
+      WHERE asset."id" = excluded."assetId";
+      RETURN NULL;
+    END`,
+});
+
+export const asset_folder_exclusion_update = registerFunction({
+  name: 'asset_folder_exclusion_update',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      IF EXISTS (
+        SELECT FROM excluded_folder
+        WHERE excluded_folder."ownerId" = NEW."ownerId"
+          AND starts_with(NEW."originalPath", excluded_folder."path" || '/')
+      ) THEN
+        IF NEW."visibility" != 'hidden' THEN
+          INSERT INTO asset_exclusion ("assetId", "visibility")
+          VALUES (NEW."id", NEW."visibility")
+          ON CONFLICT ("assetId") DO NOTHING;
+          UPDATE asset SET "visibility" = 'hidden' WHERE "id" = NEW."id";
+        END IF;
+      ELSE
+        WITH restored AS (
+          DELETE FROM asset_exclusion WHERE "assetId" = NEW."id" RETURNING "visibility"
+        )
+        UPDATE asset
+        SET "visibility" = CASE
+          WHEN EXISTS (SELECT FROM asset AS still WHERE still."livePhotoVideoId" = asset."id") THEN 'hidden'
+          ELSE restored."visibility"
+        END
+        FROM restored
+        WHERE asset."id" = NEW."id";
+      END IF;
+      RETURN NULL;
+    END`,
+});
+
 export const asset_edit_insert = registerFunction({
   name: 'asset_edit_insert',
   returnType: 'TRIGGER',
