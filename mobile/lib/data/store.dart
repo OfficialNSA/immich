@@ -2,9 +2,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/data_controller.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/store/activity.dart';
+import 'package:immich_mobile/data/store/calendar.dart';
+import 'package:immich_mobile/data/store/folder.dart';
+import 'package:immich_mobile/data/store/main_album.dart';
 import 'package:immich_mobile/data/store/ocr.dart';
 import 'package:immich_mobile/data/store/passkey.dart';
 import 'package:immich_mobile/data/store/person.dart';
+import 'package:immich_mobile/data/store/review.dart';
 import 'package:immich_mobile/data/store/tag.dart';
 import 'package:immich_mobile/data/store/user_metadata.dart';
 import 'package:immich_mobile/services/api.service.dart';
@@ -48,4 +52,12 @@ abstract final class Store {
   static final tags = TagStore.instance;
 
   static final userMetadata = UserMetadataStore.instance;
+
+  static final mainAlbums = MainAlbumStore.instance;
+
+  static final review = ReviewStore.instance;
+
+  static final calendars = CalendarStore.instance;
+
+  static final folders = FolderStore.instance;
 }

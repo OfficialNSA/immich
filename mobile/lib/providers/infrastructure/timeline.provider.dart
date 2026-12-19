@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
@@ -13,7 +14,12 @@ final timelineArgsProvider = Provider.autoDispose<TimelineArgs>(
 final timelineServiceProvider = Provider<TimelineService>(
   (ref) {
     final timelineUsers = ref.watch(timelineUsersProvider).valueOrNull ?? [];
-    final timelineService = ref.watch(timelineFactoryProvider).main(timelineUsers);
+    final factory = ref.watch(timelineFactoryProvider);
+    final hideUnsorted = ref.watch(appConfigProvider.select((config) => config.timeline.hideUnsorted));
+    final mainAlbumIds = hideUnsorted ? ref.watch(Store.mainAlbums.ids()).valueOrNull : null;
+    final timelineService = mainAlbumIds == null
+        ? factory.main(timelineUsers)
+        : factory.sorted(timelineUsers, mainAlbumIds);
     ref.onDispose(timelineService.dispose);
     return timelineService;
   },

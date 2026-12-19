@@ -187,6 +187,30 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
     state = state.copyWith(albums: updatedAlbums);
   }
 
+  Future<void> dissolveAlbum(String albumId) async {
+    await _remoteAlbumService.dissolveAlbum(albumId);
+
+    final updatedAlbums = state.albums.where((album) => album.id != albumId).toList();
+    state = state.copyWith(albums: updatedAlbums);
+  }
+
+  Future<RemoteAlbum> createEvent({
+    required String name,
+    required DateTime date,
+    List<String> assetIds = const [],
+  }) async {
+    final currentUser = ref.read(currentUserProvider);
+    if (currentUser == null) {
+      throw Exception('User not logged in');
+    }
+
+    final album = await _remoteAlbumService.createEvent(name: name, date: date, owner: currentUser, assetIds: assetIds);
+
+    state = state.copyWith(albums: [...state.albums, album]);
+
+    return album;
+  }
+
   Future<List<RemoteAsset>> getAssets(String albumId) {
     return _remoteAlbumService.getAssets(albumId);
   }

@@ -109,3 +109,66 @@ test('keep all clears every group without trashing', async ({ data, router, rend
   expect(api.resolveDuplicates).not.toHaveBeenCalled();
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
 });
+
+test('the list resolves the ticked groups with the marked pictures', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = [
+    [factory.asset(), factory.asset()],
+    [factory.asset(), factory.asset(), factory.asset()],
+    [factory.asset(), factory.asset()],
+  ];
+  for (const assets of groups) {
+    data.addDuplicates(assets);
+  }
+  const duplicateIds = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.keepToggle(1, 2).click();
+  await app.duplicates.list.groupCheckbox(0).click();
+  await app.duplicates.list.groupCheckbox(1).click();
+  await app.duplicates.list.deduplicateSelectedButton.click();
+  await app.confirmButton.click();
+  await settle();
+
+  expect(api.resolveDuplicates).toHaveBeenCalledWith({
+    body: {
+      groups: [
+        { duplicateId: duplicateIds[0], keepAssetIds: [groups[0][0].id], trashAssetIds: [groups[0][1].id] },
+        {
+          duplicateId: duplicateIds[1],
+          keepAssetIds: [groups[1][0].id, groups[1][2].id],
+          trashAssetIds: [groups[1][1].id],
+        },
+      ],
+    },
+  });
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeVisible();
+  await expect.element(app.duplicates.list.groupCheckbox(1)).not.toBeInTheDocument();
+});
+
+test('shift-click ticks a range in the list and keeps it', async ({ data, router, render, settle, api, app }) => {
+  data
+    .addDuplicates([factory.asset(), factory.asset()])
+    .addDuplicates([factory.asset(), factory.asset()])
+    .addDuplicates([factory.asset(), factory.asset()]);
+  const ids = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.groupCheckbox(0).click();
+  await app.duplicates.list.groupCheckbox(2).click({ modifiers: ['Shift'] });
+  await app.duplicates.list.keepSelectedButton.click();
+  await app.confirmButton.click();
+  await settle();
+
+  expect(api.deleteDuplicates).toHaveBeenCalledWith({ body: { ids } });
+  expect(api.resolveDuplicates).not.toHaveBeenCalled();
+  await expect.element(app.duplicates.emptyMessage).toBeVisible();
+});

@@ -18,6 +18,7 @@ class AlbumApiRepository extends ApiRepository {
     UserDto owner, {
     required Iterable<String> assetIds,
     String? description,
+    DateTime? eventDate,
   }) async {
     final responseDto = await checkNull(
       _api.createAlbum(
@@ -27,12 +28,15 @@ class AlbumApiRepository extends ApiRepository {
               ? const Optional.absent()
               : Optional.present(description.isEmpty ? null : description),
           assetIds: Optional.present(assetIds.toList()),
+          eventDate: eventDate == null ? const Optional.absent() : Optional.present(eventDate),
         ),
       ),
     );
 
     return responseDto.toRemoteAlbum(owner);
   }
+
+  Future<void> dissolveAlbum(String albumId) => _api.dissolveAlbum(albumId);
 
   Future<({List<String> removed, List<String> failed})> removeAssets(String albumId, Iterable<String> assetIds) async {
     final response = await checkNull(_api.removeAssetFromAlbum(albumId, BulkIdsDto(ids: assetIds.toList())));

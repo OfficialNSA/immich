@@ -134,6 +134,24 @@ class RemoteAlbumService {
     return album;
   }
 
+  Future<RemoteAlbum> createEvent({
+    required String name,
+    required DateTime date,
+    required UserDto owner,
+    required List<String> assetIds,
+  }) async {
+    final album = await _albumApiRepository.createDriftAlbum(name, owner, assetIds: assetIds, eventDate: date);
+    await _repository.create(album, assetIds);
+
+    return album;
+  }
+
+  Future<void> dissolveAlbum(String albumId) async {
+    await _albumApiRepository.dissolveAlbum(albumId);
+
+    await _repository.deleteAlbum(albumId);
+  }
+
   Future<RemoteAlbum> updateAlbum(
     String albumId, {
     String? name,

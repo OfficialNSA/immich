@@ -10,6 +10,7 @@ import 'package:immich_mobile/domain/models/config/feature_message_config.dart';
 import 'package:immich_mobile/domain/models/config/image_config.dart';
 import 'package:immich_mobile/domain/models/config/map_config.dart';
 import 'package:immich_mobile/domain/models/config/network_config.dart';
+import 'package:immich_mobile/domain/models/config/review_config.dart';
 import 'package:immich_mobile/domain/models/config/share_config.dart';
 import 'package:immich_mobile/domain/models/config/slideshow_config.dart';
 import 'package:immich_mobile/domain/models/config/theme_config.dart';
@@ -42,6 +43,7 @@ abstract class AppConfig with _$AppConfig {
     @Default(BackupConfig()) BackupConfig backup,
     @Default(NetworkConfig()) NetworkConfig network,
     @Default(ShareConfig()) ShareConfig share,
+    @Default(ReviewConfig()) ReviewConfig review,
     Set<String>? supportedFileExtensions,
     @Default(FeatureMessageConfig()) FeatureMessageConfig featureMessage,
   }) = _AppConfig;
@@ -77,6 +79,8 @@ abstract class AppConfig with _$AppConfig {
             .timelineGroupAssetsBy => timeline.groupAssetsBy,
             .timelineStorageIndicator => timeline.storageIndicator,
             .timelineSmoothScrubbing => timeline.smoothScrubbing,
+            .timelineHideUnsorted => timeline.hideUnsorted,
+            .reviewExcludedSources => review.excludedSources,
             .mapShowFavoriteOnly => map.favoritesOnly,
             .mapRelativeDate => map.relativeDays,
             .mapCustomFrom => map.customFrom,
@@ -135,6 +139,8 @@ abstract class AppConfig with _$AppConfig {
       .timelineGroupAssetsBy => copyWith(timeline: timeline.copyWith(groupAssetsBy: value as GroupAssetsBy)),
       .timelineStorageIndicator => copyWith(timeline: timeline.copyWith(storageIndicator: value as bool)),
       .timelineSmoothScrubbing => copyWith(timeline: timeline.copyWith(smoothScrubbing: value as bool)),
+      .timelineHideUnsorted => copyWith(timeline: timeline.copyWith(hideUnsorted: value as bool)),
+      .reviewExcludedSources => copyWith(review: review.copyWith(excludedSources: value as List<String>)),
       .mapShowFavoriteOnly => copyWith(map: map.copyWith(favoritesOnly: value as bool)),
       .mapRelativeDate => copyWith(map: map.copyWith(relativeDays: value as int)),
       .mapCustomFrom => copyWith(map: map.copyWith(customFrom: .fromNullable(value as DateTime?))),

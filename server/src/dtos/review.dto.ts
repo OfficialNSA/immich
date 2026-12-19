@@ -194,7 +194,7 @@ export class ReviewRelatedResponseDto extends createZodDto(
   z
     .object({
       eventTitles: z.array(z.string()).describe('Calendar events of the selection that were searched'),
-      dates: z.array(z.iso.date()).describe('Days that were searched'),
+      dates: z.array(z.string()).describe('Days that were searched (YYYY-MM-DD)'),
       candidates: z.array(ReviewRelatedAssetSchema).describe('Unsorted assets that may belong to the selection'),
     })
     .meta({ id: 'ReviewRelatedResponseDto' }),

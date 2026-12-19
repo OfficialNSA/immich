@@ -1,21 +1,35 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/enums.dart';
+import 'package:immich_mobile/data/server/folder.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/models/folder/recursive_folder.model.dart';
 import 'package:immich_mobile/models/folder/root_folder.model.dart';
 import 'package:immich_mobile/repositories/folder_api.repository.dart';
 import 'package:logging/logging.dart';
 
-final folderServiceProvider = Provider((ref) => FolderService(ref.watch(folderApiRepositoryProvider)));
+final folderServiceProvider = Provider(
+  (ref) => FolderService(ref.watch(folderApiRepositoryProvider), ref.watch(folderExclusionApiRepositoryProvider)),
+);
 
 class FolderService {
   final FolderApiRepository _folderApiRepository;
+  final FolderExclusionApiRepository _folderExclusionApiRepository;
   final Logger _log = Logger("FolderService");
 
-  FolderService(this._folderApiRepository);
+  FolderService(this._folderApiRepository, this._folderExclusionApiRepository);
+
+  Future<List<String>> _getExcludedPaths() async {
+    try {
+      return await _folderExclusionApiRepository.getExcluded();
+    } catch (e, stack) {
+      _log.warning("Failed to fetch excluded folders", e, stack);
+      return [];
+    }
+  }
 
   Future<RootFolder> getFolderStructure(SortOrder order) async {
-    final paths = await _folderApiRepository.getAllUniquePaths();
+    final (uniquePaths, excludedPaths) = await (_folderApiRepository.getAllUniquePaths(), _getExcludedPaths()).wait;
+    final paths = [...uniquePaths, ...excludedPaths];
 
     // Create folder structure
     final Map<String, List<RecursiveFolder>> folderMap = {};

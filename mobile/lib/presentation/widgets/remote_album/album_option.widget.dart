@@ -9,6 +9,7 @@ class RemoteAlbumOption extends StatelessWidget {
     this.onAddPhotos,
     this.onAddUsers,
     this.onDeleteAlbum,
+    this.onDissolveAlbum,
     this.onLeaveAlbum,
     this.onCreateSharedLink,
     this.onToggleAlbumOrder,
@@ -16,6 +17,7 @@ class RemoteAlbumOption extends StatelessWidget {
     this.onTogglePinned,
     this.onShowOptions,
     this.isPinned = false,
+    this.isMainAlbum = false,
     this.iconColor,
     this.iconShadows,
   });
@@ -23,6 +25,7 @@ class RemoteAlbumOption extends StatelessWidget {
   final VoidCallback? onAddPhotos;
   final VoidCallback? onAddUsers;
   final VoidCallback? onDeleteAlbum;
+  final VoidCallback? onDissolveAlbum;
   final VoidCallback? onLeaveAlbum;
   final VoidCallback? onCreateSharedLink;
   final VoidCallback? onToggleAlbumOrder;
@@ -30,6 +33,7 @@ class RemoteAlbumOption extends StatelessWidget {
   final VoidCallback? onTogglePinned;
   final VoidCallback? onShowOptions;
   final bool isPinned;
+  final bool isMainAlbum;
   final Color? iconColor;
   final List<Shadow>? iconShadows;
 
@@ -116,11 +120,25 @@ class RemoteAlbumOption extends StatelessWidget {
       );
     }
 
-    if (onDeleteAlbum != null) {
+    if (onDissolveAlbum != null || onDeleteAlbum != null) {
       menuChildren.add(const Divider(height: 1));
+    }
+
+    if (onDissolveAlbum != null) {
       menuChildren.add(
         BaseActionButton(
-          label: context.t.delete_album,
+          label: context.t.dissolve_main_album,
+          iconData: Icons.folder_off_outlined,
+          onPressed: onDissolveAlbum,
+          menuItem: true,
+        ),
+      );
+    }
+
+    if (onDeleteAlbum != null) {
+      menuChildren.add(
+        BaseActionButton(
+          label: isMainAlbum ? context.t.delete_main_album : context.t.delete_album,
           iconData: Icons.delete,
           iconColor: context.isDarkTheme ? Colors.red[400] : Colors.red[800],
           onPressed: onDeleteAlbum,

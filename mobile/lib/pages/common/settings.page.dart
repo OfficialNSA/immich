@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
+import 'package:immich_mobile/presentation/widgets/settings/calendar_settings.widget.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/settings/advanced_settings.dart';
@@ -24,6 +25,7 @@ enum SettingSection {
   advanced(Icons.build_outlined),
   assetViewer(Icons.image_outlined),
   backup(Icons.cloud_upload_outlined),
+  calendars(Icons.calendar_month_outlined),
   freeUpSpace(Icons.cleaning_services_outlined),
   languages(Icons.language),
   networking(Icons.wifi),
@@ -39,6 +41,7 @@ enum SettingSection {
     SettingSection.advanced => t.advanced,
     SettingSection.assetViewer => t.asset_viewer_settings_title,
     SettingSection.backup => t.backup,
+    SettingSection.calendars => t.calendars,
     SettingSection.freeUpSpace => t.free_up_space,
     SettingSection.languages => t.language,
     SettingSection.networking => t.networking_settings,
@@ -53,6 +56,7 @@ enum SettingSection {
     SettingSection.advanced => t.advanced_settings_tile_subtitle,
     SettingSection.assetViewer => t.asset_viewer_settings_subtitle,
     SettingSection.backup => t.backup_settings_subtitle,
+    SettingSection.calendars => t.calendars_setting_description,
     SettingSection.freeUpSpace => t.free_up_space_settings_subtitle,
     SettingSection.languages => t.setting_languages_subtitle,
     SettingSection.networking => t.networking_subtitle,
@@ -67,6 +71,7 @@ enum SettingSection {
     SettingSection.advanced => const AdvancedSettings(),
     SettingSection.assetViewer => const AssetViewerSettings(),
     SettingSection.backup => const BackupSettings(),
+    SettingSection.calendars => const CalendarSettings(),
     SettingSection.freeUpSpace => const FreeUpSpaceSettings(),
     SettingSection.languages => const LanguageSettings(),
     SettingSection.networking => const NetworkingSettings(),
@@ -80,7 +85,13 @@ enum SettingSection {
   static Iterable<SettingSection> visible(WidgetRef ref) {
     final isLoggedIn = ref.watch(authProvider).isAuthenticated;
     final isPasskeyEnabled = ref.watch(Store.passkeys.enabled()).valueOrNull ?? false;
-    return values.where((section) => section != passkeys || (isLoggedIn && isPasskeyEnabled));
+    return values.where(
+      (section) => switch (section) {
+        passkeys => isLoggedIn && isPasskeyEnabled,
+        calendars => isLoggedIn,
+        _ => true,
+      },
+    );
   }
 
   const SettingSection(this.icon);

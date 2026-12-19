@@ -139,7 +139,7 @@ export const Route = {
 
   // utilities
   utilities: () => '/utilities',
-  duplicatesUtility: (params?: { index?: number }) => '/utilities/duplicates' + asQueryString(params),
+  duplicatesUtility: (params?: { index?: number; view?: 'list' }) => '/utilities/duplicates' + asQueryString(params),
   largeFileUtility: () => '/utilities/large-files',
   geolocationUtility: () => '/utilities/geolocation',
 

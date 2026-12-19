@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/db/main/table/local/asset.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/asset.dart';
 import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
@@ -306,6 +308,52 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     groupBy: groupBy,
     origin: TimelineOrigin.remoteAssets,
   );
+
+  TimelineQuery unsorted(
+    String userId,
+    Set<String> mainAlbumIds,
+    GroupAssetsBy groupBy, {
+    Set<String>? restrictToAssetIds,
+  }) => _remoteQueryBuilder(
+    filter: (row) {
+      final unsorted =
+          row.deletedAt.isNull() &
+          row.visibility.equalsValue(AssetVisibility.timeline) &
+          row.ownerId.equals(userId) &
+          row.id.isNotInQuery(_mainAlbumAssetIds(mainAlbumIds));
+      return restrictToAssetIds == null ? unsorted : unsorted & _idIn(row, restrictToAssetIds);
+    },
+    groupBy: groupBy,
+    origin: TimelineOrigin.review,
+    joinLocal: true,
+  );
+
+  TimelineQuery sorted(List<String> userIds, Set<String> mainAlbumIds, GroupAssetsBy groupBy) => _remoteQueryBuilder(
+    filter: (row) =>
+        row.deletedAt.isNull() &
+        row.visibility.equalsValue(AssetVisibility.timeline) &
+        row.ownerId.isIn(userIds) &
+        row.id.isInQuery(_mainAlbumAssetIds(mainAlbumIds)),
+    groupBy: groupBy,
+    origin: TimelineOrigin.main,
+    joinLocal: true,
+  );
+
+  JoinedSelectStatement<$RemoteAlbumAssetEntityTable, RemoteAlbumAssetEntityData> _mainAlbumAssetIds(
+    Set<String> mainAlbumIds,
+  ) {
+    final albumAsset = _db.remoteAlbumAssetEntity;
+    return albumAsset.selectOnly()
+      ..addColumns([albumAsset.assetId])
+      ..where(albumAsset.albumId.isIn(mainAlbumIds));
+  }
+
+  Expression<bool> _idIn($RemoteAssetEntityTable row, Set<String> assetIds) {
+    final validIds = assetIds.where(_uuidPattern.hasMatch).toList();
+    return CustomExpression<bool>(
+      '"${row.aliasedName}"."id" IN (SELECT value FROM json_each(\'${jsonEncode(validIds)}\'))',
+    );
+  }
 
   TimelineQuery recentlyAdded(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
     filter: (row) =>
@@ -706,6 +754,8 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     }
   }
 }
+
+final _uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}$');
 
 List<Bucket> _generateBuckets(int count) => count == 0 ? const [] : [Bucket(assetCount: count)];
 

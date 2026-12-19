@@ -229,6 +229,13 @@ export const createApp = () => {
       keepAllButton: button('keep_all').first(),
       groupPosition: (current: number, total: number) => page.getByText(`${current} / ${total}`),
       emptyMessage: page.getByText('no_duplicates_found'),
+      list: {
+        groupCheckbox: (index: number) => page.getByRole('checkbox', { name: 'select', exact: true }).nth(index),
+        keepToggle: (group: number, asset: number) =>
+          page.getByTestId('duplicate-group').nth(group).getByRole('button', { name: 'keep', exact: true }).nth(asset),
+        deduplicateSelectedButton: button('deduplicate_selected'),
+        keepSelectedButton: button('keep_selected'),
+      },
     },
     tags: {
       createButton: button('create_tag'),

@@ -2658,7 +2658,7 @@ export type ReviewRelatedAssetDto = {
 export type ReviewRelatedResponseDto = {
     /** Unsorted assets that may belong to the selection */
     candidates: ReviewRelatedAssetDto[];
-    /** Days that were searched */
+    /** Days that were searched (YYYY-MM-DD) */
     dates: string[];
     /** Calendar events of the selection that were searched */
     eventTitles: string[];

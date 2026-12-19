@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/enums.dart';
+import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/datetime_extensions.dart';
@@ -15,6 +16,7 @@ import 'package:immich_mobile/models/folder/recursive_folder.model.dart';
 import 'package:immich_mobile/models/folder/root_folder.model.dart';
 import 'package:immich_mobile/pages/common/large_leading_tile.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_viewer.page.dart';
+import 'package:immich_mobile/presentation/widgets/folder/folder_exclusion.widget.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail_tile.widget.dart';
 import 'package:immich_mobile/providers/folder.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
@@ -42,6 +44,8 @@ RecursiveFolder? _findFolderInStructure(RootFolder rootFolder, RecursiveFolder t
   }
   return null;
 }
+
+String _fullPathOf(RecursiveFolder folder) => folder.path.isEmpty ? '/${folder.name}' : '${folder.path}/${folder.name}';
 
 @RoutePage()
 class FolderPage extends HookConsumerWidget {
@@ -115,6 +119,13 @@ class FolderContent extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final folderRenderlist = ref.watch(folderRenderListProvider(folder!));
+    final excludedPaths = ref.watch(Store.folders.excluded()).valueOrNull?.toSet() ?? const <String>{};
+    final currentFolder = folder;
+
+    void onExclusionChanged() {
+      unawaited(ref.read(folderStructureProvider.notifier).fetchFolders(sortOrder));
+      unawaited(ref.read(folderRenderListProvider(currentFolder!).notifier).fetchAssets(sortOrder));
+    }
 
     // Initial asset fetch
     useEffect(() {
@@ -144,6 +155,12 @@ class FolderContent extends HookConsumerWidget {
     return Column(
       children: [
         FolderPath(currentFolder: folder!),
+        if (currentFolder is RecursiveFolder && excludedPaths.contains(_fullPathOf(currentFolder)))
+          FolderExcludedBanner(
+            folderPath: _fullPathOf(currentFolder),
+            folderName: currentFolder.name,
+            onChanged: onExclusionChanged,
+          ),
         Expanded(
           child: folderRenderlist.when(
             data: (folderAssets) {
@@ -156,7 +173,15 @@ class FolderContent extends HookConsumerWidget {
                   if (folder!.subfolders.isNotEmpty)
                     ...folder!.subfolders.map(
                       (subfolder) => LargeLeadingTile(
-                        leading: Icon(Icons.folder, color: context.primaryColor, size: 48),
+                        leading: excludedPaths.contains(_fullPathOf(subfolder))
+                            ? Icon(Icons.folder_off, color: context.colorScheme.onSurfaceSecondary, size: 48)
+                            : Icon(Icons.folder, color: context.primaryColor, size: 48),
+                        trailing: FolderExclusionMenu(
+                          folderPath: _fullPathOf(subfolder),
+                          folderName: subfolder.name,
+                          isExcluded: excludedPaths.contains(_fullPathOf(subfolder)),
+                          onChanged: onExclusionChanged,
+                        ),
                         title: Text(
                           subfolder.name,
                           softWrap: false,

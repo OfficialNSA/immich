@@ -85,6 +85,16 @@ class _ActionButtonGrid extends ConsumerWidget {
                     : const SizedBox.shrink(),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _ActionButton(
+                  icon: Icons.rule_folder_outlined,
+                  onTap: () => context.pushRoute(const ReviewRoute()),
+                  label: context.t.review,
+                ),
+              ],
+            ),
           ],
         ),
       ),

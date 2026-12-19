@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/enums.dart';
+import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
@@ -119,9 +120,15 @@ class _AlbumSelectorState extends ConsumerState<AlbumSelector> {
   }
 
   Future<void> sortAlbums() async {
+    final mainAlbumIds = ref.read(Store.mainAlbums.ids()).valueOrNull ?? const <String>{};
+    final secondaryAlbums = ref
+        .read(remoteAlbumProvider)
+        .albums
+        .where((album) => !mainAlbumIds.contains(album.id))
+        .toList();
     final sorted = await ref
         .read(remoteAlbumProvider.notifier)
-        .sortAlbums(ref.read(remoteAlbumProvider).albums, sort.mode, isReverse: sort.isReverse);
+        .sortAlbums(secondaryAlbums, sort.mode, isReverse: sort.isReverse);
 
     if (!mounted) {
       return;
@@ -175,6 +182,9 @@ class _AlbumSelectorState extends ConsumerState<AlbumSelector> {
 
     // refilter and sort when albums change
     ref.listen(remoteAlbumProvider.select((state) => state.albums), (_, _) async {
+      await sortAlbums();
+    });
+    ref.listen(Store.mainAlbums.ids(), (_, _) async {
       await sortAlbums();
     });
 

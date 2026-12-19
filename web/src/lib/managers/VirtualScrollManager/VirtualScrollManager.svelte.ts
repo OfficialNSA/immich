@@ -156,12 +156,7 @@ export abstract class VirtualScrollManager {
 
   protected updateViewportGeometry(_: boolean) {}
 
-  setLayoutOptions({
-    headerHeight = 48,
-    rowHeight = 235,
-    gap = 12,
-    blockLayout = false,
-  }: Partial<LayoutOptions> = {}) {
+  setLayoutOptions({ headerHeight = 48, rowHeight = 235, gap = 12, blockLayout = false }: Partial<LayoutOptions> = {}) {
     let changed = false;
     changed = this.#setHeaderHeight(headerHeight) || changed;
     changed = this.#setGap(gap) || changed;

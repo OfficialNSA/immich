@@ -36,6 +36,7 @@ enum TimelineOrigin {
   albumActivities,
   folder,
   recentlyAdded,
+  review,
 }
 
 class TimelineFactory {
@@ -59,6 +60,14 @@ class TimelineFactory {
       TimelineService(_timelineRepository.remoteAlbum(albumId, groupBy));
 
   TimelineService remoteAssets(String userId) => TimelineService(_timelineRepository.remote(userId, groupBy));
+
+  TimelineService unsorted(String userId, Set<String> mainAlbumIds, {Set<String>? restrictToAssetIds}) =>
+      TimelineService(
+        _timelineRepository.unsorted(userId, mainAlbumIds, groupBy, restrictToAssetIds: restrictToAssetIds),
+      );
+
+  TimelineService sorted(List<String> timelineUsers, Set<String> mainAlbumIds) =>
+      TimelineService(_timelineRepository.sorted(timelineUsers, mainAlbumIds, groupBy));
 
   TimelineService recentlyAdded(String userId) => TimelineService(_timelineRepository.recentlyAdded(userId, groupBy));
 

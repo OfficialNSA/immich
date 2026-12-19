@@ -16,12 +16,14 @@
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import type { AssetResponseDto } from '@immich/sdk';
+  import type { AssetResponseDto, DuplicateResolveGroupDto } from '@immich/sdk';
   import { Button, HStack, IconButton, Text, modalManager, shortcuts, toastManager } from '@immich/ui';
   import {
     mdiCheckOutline,
     mdiChevronLeft,
     mdiChevronRight,
+    mdiCompare,
+    mdiFormatListChecks,
     mdiKeyboard,
     mdiPageFirst,
     mdiPageLast,
@@ -32,6 +34,7 @@
   import { page } from '$app/state';
   import type { PageData } from './$types';
   import DuplicatesCompareControl from './DuplicatesCompareControl.svelte';
+  import DuplicatesList from './DuplicatesList.svelte';
   import LinkToDocs from './LinkToDocs.svelte';
 
   const queries = {
@@ -83,6 +86,8 @@
   );
 
   let hasDuplicates = $derived(duplicates.length > 0);
+  const isListView = $derived(page.url.searchParams.get('view') === 'list');
+
   const withConfirmation = async (callback: () => Promise<void>, prompt?: string, confirmText?: string) => {
     if (prompt && confirmText) {
       const isConfirmed = await modalManager.showDialog({ prompt, confirmText });
@@ -209,6 +214,59 @@
     );
   };
 
+  const handleResolveSelected = async (groups: DuplicateResolveGroupDto[]) => {
+    const trashCount = groups.reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0);
+    const values = { count: trashCount, groups: groups.length };
+    const isConfirmed = await modalManager.showDialog(
+      config.trash.enabled
+        ? { prompt: $t('bulk_trash_selected_duplicates_confirmation', { values }), confirmText: $t('confirm') }
+        : {
+            prompt: $t('bulk_delete_selected_duplicates_confirmation', { values }),
+            confirmText: $t('permanently_delete'),
+          },
+    );
+    if (!isConfirmed) {
+      return [];
+    }
+
+    const results = await executeMutation(resolveDuplicatesMutation, [{ duplicateResolveDto: { groups } }]);
+    if (!results) {
+      return [];
+    }
+
+    const resolvedIds = new Set(results.filter(({ success }) => success).map(({ id }) => id));
+    if (resolvedIds.size < groups.length) {
+      toastManager.danger($t('errors.unable_to_resolve_duplicate'));
+    }
+    deletedNotification(
+      groups
+        .filter(({ duplicateId }) => resolvedIds.has(duplicateId))
+        .reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0),
+    );
+    return [...resolvedIds];
+  };
+
+  const handleKeepSelected = async (ids: string[]) => {
+    const isConfirmed = await modalManager.showDialog({
+      prompt: $t('bulk_keep_selected_duplicates_confirmation', { values: { count: ids.length } }),
+      confirmText: $t('confirm'),
+    });
+    if (!isConfirmed) {
+      return [];
+    }
+
+    let isKept = false;
+    await executeMutation(deleteDuplicatesMutation, [{ bulkIdsDto: { ids } }], {
+      onSuccess: () => {
+        isKept = true;
+      },
+    });
+    return isKept ? ids : [];
+  };
+
+  const toggleView = () =>
+    goto(isListView ? Route.duplicatesUtility({ index: duplicatesIndex }) : Route.duplicatesUtility({ view: 'list' }));
+
   const handleFirst = () => navigateToIndex(0);
   const handlePrevious = () => navigateToIndex(Math.max(duplicatesIndex - 1, 0));
   const handleNext = async () => navigateToIndex(Math.min(duplicatesIndex + 1, duplicates.length - 1));
@@ -220,7 +278,7 @@
 
 <svelte:window
   {@attach shortcuts(
-    assetViewerManager.isViewing
+    assetViewerManager.isViewing || isListView
       ? []
       : [
           { shortcut: { key: 'ArrowLeft' }, onShortcut: handlePrevious },
@@ -232,6 +290,16 @@
 <UserPageLayout title={data.meta.title + ` (${duplicates.length.toLocaleString($locale)})`} scrollbar={true}>
   {#snippet buttons()}
     <HStack gap={0}>
+      <Button
+        leadingIcon={isListView ? mdiCompare : mdiFormatListChecks}
+        onclick={() => toggleView()}
+        disabled={!hasDuplicates}
+        size="small"
+        variant="ghost"
+        color="secondary"
+      >
+        <Text class="hidden md:block">{isListView ? $t('duplicates_view_compare') : $t('duplicates_view_list')}</Text>
+      </Button>
       <Button
         leadingIcon={mdiTrashCanOutline}
         onclick={() => handleDeduplicateAll()}
@@ -271,63 +339,72 @@
         <LinkToDocs href="https://docs.immich.app/features/duplicates-utility" />
       </Text>
 
-      {#key duplicates[duplicatesIndex].duplicateId}
-        <DuplicatesCompareControl
-          assets={duplicates[duplicatesIndex].assets}
-          suggestedKeepAssetIds={duplicates[duplicatesIndex].suggestedKeepAssetIds}
-          bind:showMore
-          onResolve={(duplicateAssetIds, trashIds) =>
-            handleResolve(duplicates[duplicatesIndex].duplicateId, duplicateAssetIds, trashIds)}
-          onStack={(assets) => handleStack(duplicates[duplicatesIndex].duplicateId, assets)}
+      {#if isListView}
+        <DuplicatesList
+          {duplicates}
+          onResolve={handleResolveSelected}
+          onKeep={handleKeepSelected}
+          onOpen={(index) => navigateToIndex(index)}
         />
-        <div class="mx-auto mb-16 max-w-5xl">
-          <div class="mb-4 flex w-full place-content-center place-items-center items-center justify-between sm:px-6">
-            <div class="flex text-xs text-black">
-              <Button
-                size="small"
-                leadingIcon={languageManager.rtl ? mdiPageLast : mdiPageFirst}
-                class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
-                onclick={handleFirst}
-                disabled={duplicatesIndex === 0}
-              >
-                {$t('first')}
-              </Button>
-              <Button
-                size="small"
-                leadingIcon={languageManager.rtl ? mdiChevronRight : mdiChevronLeft}
-                class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
-                onclick={handlePrevious}
-                disabled={duplicatesIndex === 0}
-              >
-                {$t('previous')}
-              </Button>
-            </div>
-            <p class="rounded-lg border px-3 py-1 text-xs md:px-6 md:text-sm dark:bg-subtle">
-              {duplicatesIndex + 1} / {duplicates.length.toLocaleString($locale)}
-            </p>
-            <div class="flex text-xs text-black">
-              <Button
-                size="small"
-                trailingIcon={languageManager.rtl ? mdiChevronLeft : mdiChevronRight}
-                class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
-                onclick={handleNext}
-                disabled={duplicatesIndex === duplicates.length - 1}
-              >
-                {$t('next')}
-              </Button>
-              <Button
-                size="small"
-                trailingIcon={languageManager.rtl ? mdiPageFirst : mdiPageLast}
-                class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
-                onclick={handleLast}
-                disabled={duplicatesIndex === duplicates.length - 1}
-              >
-                {$t('last')}
-              </Button>
+      {:else}
+        {#key duplicates[duplicatesIndex].duplicateId}
+          <DuplicatesCompareControl
+            assets={duplicates[duplicatesIndex].assets}
+            suggestedKeepAssetIds={duplicates[duplicatesIndex].suggestedKeepAssetIds}
+            bind:showMore
+            onResolve={(duplicateAssetIds, trashIds) =>
+              handleResolve(duplicates[duplicatesIndex].duplicateId, duplicateAssetIds, trashIds)}
+            onStack={(assets) => handleStack(duplicates[duplicatesIndex].duplicateId, assets)}
+          />
+          <div class="mx-auto mb-16 max-w-5xl">
+            <div class="mb-4 flex w-full place-content-center place-items-center items-center justify-between sm:px-6">
+              <div class="flex text-xs text-black">
+                <Button
+                  size="small"
+                  leadingIcon={languageManager.rtl ? mdiPageLast : mdiPageFirst}
+                  class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
+                  onclick={handleFirst}
+                  disabled={duplicatesIndex === 0}
+                >
+                  {$t('first')}
+                </Button>
+                <Button
+                  size="small"
+                  leadingIcon={languageManager.rtl ? mdiChevronRight : mdiChevronLeft}
+                  class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
+                  onclick={handlePrevious}
+                  disabled={duplicatesIndex === 0}
+                >
+                  {$t('previous')}
+                </Button>
+              </div>
+              <p class="rounded-lg border px-3 py-1 text-xs md:px-6 md:text-sm dark:bg-subtle">
+                {duplicatesIndex + 1} / {duplicates.length.toLocaleString($locale)}
+              </p>
+              <div class="flex text-xs text-black">
+                <Button
+                  size="small"
+                  trailingIcon={languageManager.rtl ? mdiChevronLeft : mdiChevronRight}
+                  class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
+                  onclick={handleNext}
+                  disabled={duplicatesIndex === duplicates.length - 1}
+                >
+                  {$t('next')}
+                </Button>
+                <Button
+                  size="small"
+                  trailingIcon={languageManager.rtl ? mdiPageFirst : mdiPageLast}
+                  class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
+                  onclick={handleLast}
+                  disabled={duplicatesIndex === duplicates.length - 1}
+                >
+                  {$t('last')}
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-      {/key}
+        {/key}
+      {/if}
     {:else}
       <p class="flex place-content-center place-items-center text-center text-lg dark:text-white">
         {$t('no_duplicates_found')}

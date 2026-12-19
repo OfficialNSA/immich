@@ -4,12 +4,15 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/main_album.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/album/pending_uploads_banner.widget.dart';
 import 'package:immich_mobile/presentation/widgets/bottom_sheet/remote_album_bottom_sheet.widget.dart';
+import 'package:immich_mobile/presentation/widgets/main_album/series_meetings.widget.dart';
 import 'package:immich_mobile/presentation/widgets/remote_album/album_option.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
@@ -19,6 +22,7 @@ import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/utils/error_handler.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
 import 'package:immich_mobile/widgets/common/remote_album_sliver_app_bar.dart';
 
@@ -126,18 +130,22 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
     }
   }
 
-  Future<void> deleteAlbum(BuildContext context) async {
+  Future<void> deleteAlbum(BuildContext context, {required bool isMainAlbum}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text(context.t.delete_album),
+          title: Text(isMainAlbum ? context.t.delete_main_album : context.t.delete_album),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(context.t.album_delete_confirmation(album: _album.name)),
               const SizedBox(height: 8),
-              Text(context.t.album_delete_confirmation_description),
+              Text(
+                isMainAlbum
+                    ? context.t.main_album_delete_confirmation_description
+                    : context.t.album_delete_confirmation_description,
+              ),
             ],
           ),
           actions: [
@@ -145,7 +153,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-              child: Text(context.t.delete_album),
+              child: Text(isMainAlbum ? context.t.delete : context.t.delete_album),
             ),
           ],
         );
@@ -159,6 +167,9 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
         }
 
         await ref.read(remoteAlbumProvider.notifier).deleteAlbum(_album.id);
+        if (isMainAlbum) {
+          unawaited(ref.read(Store.mainAlbums).refresh());
+        }
         if (!context.mounted) {
           return;
         }
@@ -180,11 +191,49 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
     }
   }
 
-  Future<void> showEditTitleAndDescription(BuildContext context) async {
+  Future<void> dissolveAlbum(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(context.t.dissolve_main_album),
+          content: Text(context.t.main_album_dissolve_confirmation(album: _album.name)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(context.t.cancel)),
+            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(context.t.dissolve)),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    try {
+      await ref.read(remoteAlbumProvider.notifier).dissolveAlbum(_album.id);
+      unawaited(ref.read(Store.mainAlbums).refresh());
+      if (!context.mounted) {
+        return;
+      }
+
+      ImmichToast.show(context: context, msg: context.t.main_album_dissolved, toastType: ToastType.success);
+      unawaited(context.pushRoute(const AlbumsRoute()));
+    } catch (error, stack) {
+      handleError(error, stack: stack, description: 'Failed to dissolve main album');
+      if (!context.mounted) {
+        return;
+      }
+
+      ImmichToast.show(context: context, msg: context.t.errors.unable_to_dissolve_album, toastType: ToastType.error);
+    }
+  }
+
+  Future<void> showEditTitleAndDescription(BuildContext context, {MainAlbum? mainAlbum}) async {
     final result = await showDialog<_EditAlbumData?>(
       context: context,
       barrierDismissible: true,
-      builder: (context) => _EditAlbumDialog(album: _album),
+      builder: (context) => _EditAlbumDialog(album: _album, isNameLocked: mainAlbum != null && !mainAlbum.isRenamable),
     );
 
     if (!context.mounted) {
@@ -196,6 +245,9 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
         _album = _album.copyWith(name: result.name, description: result.description ?? '');
       });
       unawaited(HapticFeedback.mediumImpact());
+      if (mainAlbum != null) {
+        unawaited(ref.read(Store.mainAlbums).refresh());
+      }
     }
   }
 
@@ -207,6 +259,8 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null ? user.id == _album.ownerId : false;
+    final mainAlbum = ref.watch(Store.mainAlbums.byId(_album.id)).valueOrNull;
+    final isMainAlbum = mainAlbum != null;
 
     return ProviderScope(
       overrides: [
@@ -218,7 +272,12 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
         currentRemoteAlbumScopedProvider.overrideWithValue(_album),
       ],
       child: Timeline(
-        topSliverWidget: PendingUploadsBanner(albumId: _album.id),
+        topSliverWidget: SliverMainAxisGroup(
+          slivers: [
+            PendingUploadsBanner(albumId: _album.id),
+            SeriesMeetingsSliver(albumId: _album.id),
+          ],
+        ),
         appBar: FutureBuilder<bool>(
           future: ref
               .watch(remoteAlbumServiceProvider)
@@ -231,16 +290,18 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
             return RemoteAlbumSliverAppBar(
               kebabMenu: _AlbumKebabMenu(
                 album: _album,
-                onDeleteAlbum: () => deleteAlbum(context),
+                isMainAlbum: isMainAlbum,
+                onDeleteAlbum: () => deleteAlbum(context, isMainAlbum: isMainAlbum),
+                onDissolveAlbum: isMainAlbum ? () => dissolveAlbum(context) : null,
                 onAddUsers: () => addUsers(context),
                 onAddPhotos: isOwner || isEditor ? () => addAssets(context) : null,
                 onToggleAlbumOrder: () => toggleAlbumOrder(),
-                onEditAlbum: canEdit ? () => showEditTitleAndDescription(context) : null,
+                onEditAlbum: canEdit ? () => showEditTitleAndDescription(context, mainAlbum: mainAlbum) : null,
                 onCreateSharedLink: () => unawaited(context.pushRoute(SharedLinkEditRoute(albumId: _album.id))),
                 onTogglePinned: isOwner ? () => togglePinned() : null,
                 onShowOptions: () => context.pushRoute(AlbumOptionsRoute(album: _album)),
               ),
-              onEditTitle: canEdit ? () => showEditTitleAndDescription(context) : null,
+              onEditTitle: canEdit ? () => showEditTitleAndDescription(context, mainAlbum: mainAlbum) : null,
               onActivity: () => showActivity(context),
             );
           },
@@ -260,8 +321,9 @@ class _EditAlbumData {
 
 class _EditAlbumDialog extends ConsumerStatefulWidget {
   final RemoteAlbum album;
+  final bool isNameLocked;
 
-  const _EditAlbumDialog({required this.album});
+  const _EditAlbumDialog({required this.album, required this.isNameLocked});
 
   @override
   ConsumerState<_EditAlbumDialog> createState() => _EditAlbumDialogState();
@@ -348,6 +410,7 @@ class _EditAlbumDialogState extends ConsumerState<_EditAlbumDialog> {
                 const SizedBox(height: 4),
                 TextFormField(
                   controller: titleController,
+                  readOnly: widget.isNameLocked,
                   maxLines: 1,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
@@ -403,7 +466,9 @@ class _EditAlbumDialogState extends ConsumerState<_EditAlbumDialog> {
 
 class _AlbumKebabMenu extends ConsumerWidget {
   final RemoteAlbum album;
+  final bool isMainAlbum;
   final VoidCallback? onDeleteAlbum;
+  final VoidCallback? onDissolveAlbum;
   final VoidCallback? onAddUsers;
   final VoidCallback? onAddPhotos;
   final VoidCallback? onToggleAlbumOrder;
@@ -414,7 +479,9 @@ class _AlbumKebabMenu extends ConsumerWidget {
 
   const _AlbumKebabMenu({
     required this.album,
+    required this.isMainAlbum,
     this.onDeleteAlbum,
+    this.onDissolveAlbum,
     this.onAddUsers,
     this.onAddPhotos,
     this.onToggleAlbumOrder,
@@ -459,6 +526,8 @@ class _AlbumKebabMenu extends ConsumerWidget {
       iconColor: iconColor,
       iconShadows: iconShadows,
       onDeleteAlbum: isOwner ? onDeleteAlbum : null,
+      onDissolveAlbum: isOwner ? onDissolveAlbum : null,
+      isMainAlbum: isMainAlbum,
       onAddUsers: isOwner ? onAddUsers : null,
       onAddPhotos: onAddPhotos,
       onToggleAlbumOrder: isOwner ? onToggleAlbumOrder : null,
