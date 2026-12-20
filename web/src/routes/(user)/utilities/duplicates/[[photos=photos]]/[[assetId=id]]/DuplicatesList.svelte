@@ -1,24 +1,29 @@
 <script lang="ts">
-  import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getAssetResolution, getFileSize } from '#lib/utils/asset-utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
-  import { Button, Checkbox, IconButton, Text } from '@immich/ui';
-  import { mdiCheckOutline, mdiMagnifyPlus, mdiTrashCanOutline } from '@mdi/js';
+  import { Button, Checkbox, Icon, IconButton, Text } from '@immich/ui';
+  import { mdiCheck, mdiCheckOutline, mdiImageMultipleOutline, mdiMagnifyPlus, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+
+  interface DuplicateStackGroup {
+    duplicateId: string;
+    assetIds: string[];
+  }
 
   interface Props {
     duplicates: DuplicateResponseDto[];
     onResolve: (groups: DuplicateResolveGroupDto[]) => Promise<string[]>;
     onKeep: (duplicateIds: string[]) => Promise<string[]>;
+    onStack: (groups: DuplicateStackGroup[]) => Promise<string[]>;
     onOpen: (index: number) => void;
   }
 
-  let { duplicates, onResolve, onKeep, onOpen }: Props = $props();
+  let { duplicates, onResolve, onKeep, onStack, onOpen }: Props = $props();
 
   const PageSize = 50;
 
@@ -45,6 +50,15 @@
       duplicateId: group.duplicateId,
       keepAssetIds,
       trashAssetIds: group.assets.map(({ id }) => id).filter((id) => !keepAssetIds.includes(id)),
+    };
+  };
+
+  const toStackGroup = (group: DuplicateResponseDto): DuplicateStackGroup => {
+    const keepIds = getKeepIds(group);
+    const assetIds = group.assets.map(({ id }) => id);
+    return {
+      duplicateId: group.duplicateId,
+      assetIds: [...assetIds.filter((id) => keepIds.includes(id)), ...assetIds.filter((id) => !keepIds.includes(id))],
     };
   };
 
@@ -111,8 +125,18 @@
     runBulkAction(() => onResolve(selectedGroups.map((group) => toResolveGroup(group))));
   const handleKeepSelected = () => runBulkAction(() => onKeep(selectedGroups.map(({ duplicateId }) => duplicateId)));
 
+  const handleStackSelected = () => runBulkAction(() => onStack(selectedGroups.map((group) => toStackGroup(group))));
+
   const rememberShiftKey = (event: MouseEvent) => {
     isShiftPressed = event.shiftKey;
+  };
+
+  const handleRowClick = (event: MouseEvent, index: number) => {
+    if (event.target instanceof Element && event.target.closest('button')) {
+      return;
+    }
+    rememberShiftKey(event);
+    handleSelect(index, !selectedIds.has(duplicates[index].duplicateId));
   };
 
   const loadMoreWhenVisible: Attachment<HTMLElement> = (element) => {
@@ -165,72 +189,85 @@
       >
         {$t('keep_selected')}
       </Button>
+      <Button
+        size="small"
+        color="primary"
+        leadingIcon={mdiImageMultipleOutline}
+        disabled={selectedGroups.length === 0 || isBusy}
+        onclick={handleStackSelected}
+      >
+        {$t('stack')}
+      </Button>
     </div>
   </div>
 
   <Text size="small" color="muted" class="mb-3">{$t('duplicates_list_description')}</Text>
 
-  <ul class="flex flex-col gap-2">
+  <ul class="flex flex-col gap-3">
     {#each visibleGroups as group, index (group.duplicateId)}
       {const isSelected = $derived(selectedIds.has(group.duplicateId))}
       {const keepIds = $derived(getKeepIds(group))}
-      <li
-        class="flex items-center gap-3 rounded-2xl border p-3 transition-colors {isSelected
-          ? 'border-primary bg-primary/5'
-          : ''}"
-        data-testid="duplicate-group"
-      >
-        <div onclickcapture={rememberShiftKey}>
-          <Checkbox
-            id="duplicate-group-{group.duplicateId}"
-            size="small"
-            checked={isSelected}
-            onCheckedChange={(checked) => handleSelect(index, checked)}
-            aria-label={$t('select')}
-          />
-        </div>
+      <li data-testid="duplicate-group">
+        <div
+          role="presentation"
+          class="flex cursor-pointer items-center gap-5 rounded-2xl border px-5 py-4 transition-colors select-none {isSelected
+            ? 'border-primary bg-primary/10'
+            : 'hover:bg-subtle'}"
+          onclick={(event) => handleRowClick(event, index)}
+        >
+          <div class="shrink-0" onclickcapture={rememberShiftKey}>
+            <Checkbox
+              id="duplicate-group-{group.duplicateId}"
+              size="small"
+              checked={isSelected}
+              onCheckedChange={(checked) => handleSelect(index, checked)}
+              aria-label={$t('select')}
+            />
+          </div>
 
-        <div class="flex flex-1 gap-2 overflow-x-auto pb-1">
-          {#each group.assets as asset (asset.id)}
-            {const isKept = $derived(keepIds.includes(asset.id))}
-            <button
-              type="button"
-              class="flex w-36 shrink-0 flex-col items-stretch gap-1 rounded-lg text-start"
-              aria-pressed={isKept}
-              aria-label={$t('keep')}
-              title={asset.originalFileName}
-              onclick={() => toggleKeep(group, asset.id)}
-            >
-              <span
-                class="relative block size-36 overflow-hidden rounded-lg bg-gray-100 ring-offset-1 transition dark:bg-gray-800 {isKept
-                  ? 'ring-3 ring-green-500'
-                  : 'opacity-60 ring-3 ring-red-400'}"
+          <div class="flex min-w-0 flex-1 gap-4 overflow-x-auto p-1">
+            {#each group.assets as asset (asset.id)}
+              {const isKept = $derived(keepIds.includes(asset.id))}
+              <button
+                type="button"
+                class="flex w-44 shrink-0 cursor-pointer flex-col gap-2 rounded-xl text-start"
+                aria-pressed={isKept}
+                aria-label={$t('keep')}
+                title={asset.originalFileName}
+                onclick={() => toggleKeep(group, asset.id)}
               >
-                <img
-                  src={getAssetMediaUrl({ id: asset.id })}
-                  alt={$getAltText(toTimelineAsset(asset))}
-                  loading="lazy"
-                  draggable="false"
-                  class="size-full object-contain"
-                />
                 <span
-                  class="absolute inset-e-1 bottom-1 rounded-xl px-2 py-0.5 text-xs text-black {isKept
-                    ? 'bg-green-400/90'
-                    : 'bg-red-300/90'}"
+                  class="relative block h-32 w-44 overflow-hidden rounded-xl bg-gray-200 ring-2 transition dark:bg-gray-900 {isKept
+                    ? 'ring-green-500'
+                    : 'opacity-50 ring-red-400'}"
                 >
-                  {isKept ? $t('keep') : $t('to_trash')}
+                  <img
+                    src={getAssetMediaUrl({ id: asset.id })}
+                    alt={$getAltText(toTimelineAsset(asset))}
+                    loading="lazy"
+                    draggable="false"
+                    class="size-full object-contain"
+                  />
+                  <span
+                    class="absolute inset-e-2 bottom-2 flex size-7 items-center justify-center rounded-full text-black shadow-sm {isKept
+                      ? 'bg-green-400'
+                      : 'bg-red-300'}"
+                    title={isKept ? $t('keep') : $t('to_trash')}
+                  >
+                    <Icon icon={isKept ? mdiCheck : mdiTrashCanOutline} size="18" />
+                  </span>
                 </span>
-              </span>
-              <span class="truncate text-xs">{asset.originalFileName}</span>
-              <span class="truncate text-xs text-gray-500 dark:text-gray-400">
-                {getFileSize(asset)} · {getAssetResolution(asset) || $t('unknown')}
-              </span>
-            </button>
-          {/each}
-        </div>
+                <span class="flex flex-col gap-0.5 px-0.5 text-xs/tight">
+                  <span class="truncate font-medium">{asset.originalFileName}</span>
+                  <span class="truncate text-gray-500 dark:text-gray-400">{getFileSize(asset)}</span>
+                  <span class="truncate text-gray-500 dark:text-gray-400">
+                    {getAssetResolution(asset) || $t('unknown')}
+                  </span>
+                </span>
+              </button>
+            {/each}
+          </div>
 
-        <div class="flex flex-col items-center gap-1">
-          <Text size="tiny" color="muted">{group.assets.length.toLocaleString($locale)}</Text>
           <IconButton
             shape="round"
             variant="ghost"

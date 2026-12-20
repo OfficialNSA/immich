@@ -264,6 +264,33 @@
     return isKept ? ids : [];
   };
 
+  const handleStackSelected = async (groups: { duplicateId: string; assetIds: string[] }[]) => {
+    const stackedGroups: typeof groups = [];
+    for (const group of groups) {
+      const stack = await executeMutation(createStackMutation, [{ stackCreateDto: { assetIds: group.assetIds } }]);
+      if (stack) {
+        stackedGroups.push(group);
+      }
+    }
+    if (stackedGroups.length === 0) {
+      return [];
+    }
+
+    const stackedIds = stackedGroups.map(({ duplicateId }) => duplicateId);
+    let isUpdated = false;
+    await executeMutation(
+      () => updateAssetsMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } }),
+      [{ assetBulkUpdateDto: { ids: stackedGroups.flatMap(({ assetIds }) => assetIds), duplicateId: null } }],
+      {
+        onSuccess: () => {
+          isUpdated = true;
+          removeDuplicateGroups(stackedIds);
+        },
+      },
+    );
+    return isUpdated ? stackedIds : [];
+  };
+
   const toggleView = () =>
     goto(isListView ? Route.duplicatesUtility({ index: duplicatesIndex }) : Route.duplicatesUtility({ view: 'list' }));
 
@@ -344,6 +371,7 @@
           {duplicates}
           onResolve={handleResolveSelected}
           onKeep={handleKeepSelected}
+          onStack={handleStackSelected}
           onOpen={(index) => navigateToIndex(index)}
         />
       {:else}

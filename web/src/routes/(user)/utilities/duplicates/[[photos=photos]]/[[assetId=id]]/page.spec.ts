@@ -172,3 +172,37 @@ test('shift-click ticks a range in the list and keeps it', async ({ data, router
   expect(api.resolveDuplicates).not.toHaveBeenCalled();
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
 });
+
+test('clicking a list row ticks it and stacking puts the kept picture first', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = [
+    [factory.asset(), factory.asset()],
+    [factory.asset(), factory.asset()],
+  ];
+  data.addDuplicates(groups[0]).addDuplicates(groups[1]);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.keepToggle(1, 1).click();
+  await app.duplicates.list.keepToggle(1, 0).click();
+  await app.duplicates.list.groupRow(0).click({ position: { x: 6, y: 6 } });
+  await app.duplicates.list.groupRow(1).click({ position: { x: 6, y: 6 } });
+  await app.duplicates.list.groupRow(1).click({ position: { x: 6, y: 6 } });
+  await expect.element(app.duplicates.list.groupCheckbox(1)).not.toBeChecked();
+  await app.duplicates.list.groupRow(1).click({ position: { x: 6, y: 6 } });
+  await app.duplicates.list.stackSelectedButton.click();
+  await settle();
+
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [groups[0][0].id, groups[0][1].id] } });
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [groups[1][1].id, groups[1][0].id] } });
+  expect(api.updateAssets).toHaveBeenCalledWith({
+    body: { ids: [groups[0][0].id, groups[0][1].id, groups[1][1].id, groups[1][0].id], duplicateId: null },
+  });
+  await expect.element(app.duplicates.emptyMessage).toBeVisible();
+});

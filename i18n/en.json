@@ -1009,7 +1009,7 @@
   "duplicate_workflow": "Duplicate workflow",
   "duplicates": "Duplicates",
   "duplicates_description": "Resolve each group by indicating which, if any, are duplicates.",
-  "duplicates_list_description": "Tick the groups you want to process. Click a picture to switch between keeping and trashing it. Hold Shift to select a range.",
+  "duplicates_list_description": "Tick the groups you want to process. Click a picture to switch between keeping and trashing it. When stacking, the first picture marked to keep becomes the cover. Hold Shift to select a range.",
   "duplicates_view_compare": "Compare view",
   "duplicates_view_list": "List view",
   "duration": "Duration",
