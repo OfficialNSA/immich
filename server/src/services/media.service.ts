@@ -268,7 +268,7 @@ export class MediaService extends BaseService {
         !mimeTypes.isWebSupportedImage(asset.originalPath)) ||
       useEdits;
     const isConvertFullsize =
-      isGenerateFullsize && (!extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
+      isGenerateFullsize && (useEdits || !extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
 
     const bitmap = await this.mediaRepository.decodeImage(extracted ? extracted.buffer : asset.originalPath, {
       profile: this.isSRGB(asset.exifInfo) ? Colorspace.Srgb : image.colorspace,
@@ -357,6 +357,8 @@ export class MediaService extends BaseService {
         progressive: !!image.fullsize.progressive,
         effort: image.fullsize.effort,
         decodingTier: 0,
+        size: fullsizeFormat === ImageFormat.Webp ? 16_383 : undefined,
+        fit: 'inside' as const,
       };
       promises.push(this.mediaRepository.generateThumbnail(bitmap, fullsizeOptions, fullsizeFile.path));
     } else if (generateFullsize && extracted && extracted.format === RawExtractedFormat.Jpeg) {

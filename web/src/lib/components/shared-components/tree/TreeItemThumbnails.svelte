@@ -7,11 +7,11 @@
     items: TreeNode[];
     icon: string;
     excludedIcon?: string;
-    onClick: (path: string) => void;
+    href: (path: string) => string;
     getMenuItems?: (item: TreeNode) => MenuItems;
   }
 
-  let { items, icon, excludedIcon = icon, onClick, getMenuItems }: Props = $props();
+  let { items, icon, excludedIcon = icon, href, getMenuItems }: Props = $props();
 </script>
 
 {#if items.length > 0}
@@ -21,12 +21,11 @@
     <!-- eslint-disable-next-line svelte/require-each-key -->
     {#each items as item}
       <div class="relative">
-        <button
-          class="flex w-full flex-col place-items-center gap-2 rounded-xl px-4 py-2 hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
+        <a
+          class="flex w-full flex-col place-items-center gap-2 rounded-xl px-4 py-2 text-center hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
           class:opacity-50={item.isExcluded}
-          onclick={() => onClick(item.value)}
+          href={href(item.value)}
           title={item.isExcluded ? `${item.value}\n${$t('folder_excluded_description')}` : item.value}
-          type="button"
         >
           <Icon
             icon={item.isExcluded ? excludedIcon : icon}
@@ -36,7 +35,7 @@
           <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">
             {item.value}
           </p>
-        </button>
+        </a>
         {#if getMenuItems}
           <div class="absolute inset-e-1 top-1">
             <ContextMenuButton

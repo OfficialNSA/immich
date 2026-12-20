@@ -51,6 +51,7 @@ describe(QueueService.name, () => {
         { name: JobName.MemoryGenerate },
         { name: JobName.CalendarSyncQueueAll },
         { name: JobName.UserSyncUsage },
+        { name: JobName.AssetUploadCleanupQueueAll },
         { name: JobName.AssetGenerateThumbnailsQueueAll, data: { force: false } },
         { name: JobName.FacialRecognitionQueueAll, data: { force: false, nightly: true } },
       ]);

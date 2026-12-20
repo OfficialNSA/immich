@@ -280,13 +280,13 @@
           {#each analysis.suggestions as suggestion, index (suggestion.folderPath)}
             <div class="flex items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
               {#if editing?.index === index}
-                <form class="flex grow items-center gap-3" onsubmit={submitEditing} onkeydown={cancelEditing}>
+                <form class="flex grow items-center gap-3" onsubmit={submitEditing}>
                   <div class="flex grow flex-col gap-2">
                     <Field label={$t('review_folder')}>
-                      <Input bind:value={editing.parent} />
+                      <Input bind:value={editing.parent} onkeydown={cancelEditing} />
                     </Field>
                     <Field label={$t('name')}>
-                      <Input bind:value={editing.name} autofocus />
+                      <Input bind:value={editing.name} onkeydown={cancelEditing} autofocus />
                     </Field>
                     <Text size="tiny" color="muted" class="font-mono">{joinPath(editing.parent, editing.name)}</Text>
                   </div>

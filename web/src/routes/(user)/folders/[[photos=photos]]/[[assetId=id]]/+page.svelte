@@ -27,7 +27,7 @@
   import { ActionButton, Alert, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiFolder, mdiFolderHidden, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {
@@ -47,9 +47,9 @@
   let folderScrollContainer: HTMLElement | undefined = $state();
   let savedScrollTop = 0;
 
-  const handleNavigateToFolder = (folderName: string) => navigateToView(joinPaths(data.tree.path, folderName));
-
   const getLinkForPath = (path: string) => Route.folders({ path });
+
+  const getChildLink = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
 
   beforeNavigate(({ to, shallow, type }) => {
     if (shallow && type === 'goto') return;
@@ -68,10 +68,6 @@
       folderScrollContainer.scrollTop = savedScrollTop;
     }
   });
-
-  const navigateToView = (path: string) => {
-    return goto(getLinkForPath(path), { reset: false });
-  };
 
   const triggerAssetUpdate = async () => {
     assetMultiSelectManager.clear();
@@ -132,7 +128,7 @@
       items={data.tree.children}
       icon={mdiFolder}
       excludedIcon={mdiFolderHidden}
-      onClick={handleNavigateToFolder}
+      href={getChildLink}
       getMenuItems={getFolderMenuItems}
     />
 

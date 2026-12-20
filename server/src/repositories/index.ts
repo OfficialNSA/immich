@@ -8,6 +8,7 @@ import { AppriseRepository } from 'src/repositories/apprise.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetUploadRepository } from 'src/repositories/asset-upload.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
 import { CalendarRepository } from 'src/repositories/calendar.repository.js';
@@ -24,6 +25,7 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { IntegrityRepository } from 'src/repositories/integrity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
+import { LockRepository } from 'src/repositories/lock.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
 import { MapRepository } from 'src/repositories/map.repository.js';
@@ -76,6 +78,7 @@ export const repositories = [
   AssetEditRepository,
   AssetFileRepository,
   AssetJobRepository,
+  AssetUploadRepository,
   AuthChallengeRepository,
   ConfigRepository,
   CronRepository,
@@ -91,6 +94,7 @@ export const repositories = [
   CalendarRepository,
   ReviewRepository,
   CaptionRepository,
+  LockRepository,
   LoggingRepository,
   MachineLearningRepository,
   MapRepository,

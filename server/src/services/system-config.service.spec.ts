@@ -60,6 +60,13 @@ const updatedConfig = Object.freeze<SystemConfig>({
       keepLastAmount: 14,
     },
   },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
+  },
   ffmpeg: {
     crf: 30,
     threads: 0,
@@ -161,6 +168,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     missingThumbnails: true,
     generateMemories: true,
     syncQuotaUsage: true,
+    removeStaleUploads: true,
   },
   reverseGeocoding: {
     enabled: true,

@@ -1,5 +1,10 @@
 import { emptyMapStyleUrl } from '#test/common/helpers.ts';
 import type { ResponseOf } from '#test/common/types.ts';
+import type {
+  BackendFeaturesResponseDto,
+  ImmichBackupStatusDto,
+  IntegrationsResponseDto,
+} from '@futo-org/backups-orchestrator-ui/sdk';
 import {
   AudioCodec,
   CQMode,
@@ -94,7 +99,6 @@ const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}
   configFile: false,
   email: false,
   realtimeTranscoding: false,
-  backups: false,
   ...overrides,
 });
 
@@ -167,6 +171,7 @@ const versionHistory = (): ResponseOf<'getVersionHistory'> => [
 
 const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): ResponseOf<'getAdminConfig'> => ({
   backup: { database: { enabled: true, cronExpression: '0 02 * * *', keepLastAmount: 14 } },
+  upload: { maxSize: null, minSize: 1, maxAppendSize: null, minAppendSize: null, maxAge: 259_200 },
   ffmpeg: {
     crf: 23,
     threads: 0,
@@ -284,6 +289,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: { enabled: true, days: 30 },
   theme: { customCss: '' },
@@ -345,6 +351,12 @@ const integrityReport = (): ResponseOf<'getIntegrityReportSummary'> => ({
   untracked_file: 0,
 });
 
+const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
+
+const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
+
+const futoBackupsFeatures = (): BackendFeaturesResponseDto => ({ features: {} });
+
 export const payload = {
   serverConfig,
   publicConfig,
@@ -361,4 +373,7 @@ export const payload = {
   backups,
   storageTemplateOptions,
   integrityReport,
+  futoBackupsIntegrations,
+  futoBackupsStatus,
+  futoBackupsFeatures,
 };

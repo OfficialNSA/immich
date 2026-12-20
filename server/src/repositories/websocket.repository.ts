@@ -29,6 +29,7 @@ export const serverEvents = [
   'HlsSessionResult',
   'HlsSessionEnd',
   'QueueJobCancel',
+  'UploadAbort',
 ] as const;
 export type ServerEvents = (typeof serverEvents)[number];
 

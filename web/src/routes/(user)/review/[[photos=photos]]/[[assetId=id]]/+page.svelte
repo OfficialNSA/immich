@@ -193,7 +193,7 @@
             <TreeItemThumbnails
               items={folderNode.children}
               icon={mdiFolder}
-              onClick={(name) => goto(getFolderLink(joinPaths(folderNode.path, name)))}
+              href={(name) => getFolderLink(joinPaths(folderNode.path, name))}
             />
             {#if folderAssets.length > 0}
               <div bind:clientHeight={viewport.height} bind:clientWidth={viewport.width} class="mt-2">

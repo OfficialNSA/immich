@@ -1,6 +1,6 @@
 /**
  * Immich
- * 4.0.0-rc.0
+ * 4.0.0
  * DO NOT MODIFY - This file has been generated using oazapfts.
  * See https://www.npmjs.com/package/oazapfts
  */
@@ -293,6 +293,8 @@ export type AdminConfigNightlyTasksDto = {
     generateMemories: boolean;
     /** Missing thumbnails */
     missingThumbnails: boolean;
+    /** Remove stale uploads */
+    removeStaleUploads: boolean;
     /** Start time (HH:MM) */
     startTime: string;
     /** Sync quota usage */
@@ -437,6 +439,18 @@ export type AdminConfigTrashDto = {
     /** Enabled */
     enabled: boolean;
 };
+export type AdminConfigUploadDto = {
+    /** Lifetime of an incomplete upload in seconds */
+    maxAge: number;
+    /** Maximum content size of a single upload request in bytes */
+    maxAppendSize: number | null;
+    /** Maximum upload size in bytes */
+    maxSize: number | null;
+    /** Minimum content size of a single upload request in bytes */
+    minAppendSize: number | null;
+    /** Minimum size in bytes of an upload that is not sent in one request */
+    minSize: number;
+};
 export type AdminConfigUserDto = {
     /** Delete delay */
     deleteDelay: number;
@@ -464,6 +478,7 @@ export type AdminConfigDto = {
     templates: AdminConfigTemplatesDto;
     theme: AdminConfigThemeDto;
     trash: AdminConfigTrashDto;
+    upload: AdminConfigUploadDto;
     user: AdminConfigUserDto;
 };
 export type AdminConfigFieldSourceDto = {
@@ -1633,25 +1648,25 @@ export type LogoutResponseDto = {
 export type PinCodeResetDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type PinCodeSetupDto = {
-    /** PIN code (4-6 digits) */
+    /** PIN code (6 digits) */
     pinCode: string;
 };
 export type PinCodeChangeDto = {
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     newPinCode: string;
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type SessionUnlockDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type AuthStatusResponseDto = {
@@ -3019,29 +3034,9 @@ export type MetadataSearchDto = {
     /** Include stacked assets */
     withStacked?: boolean;
 };
-export type SearchFacetCountResponseDto = {
-    /** Number of assets with this facet value */
-    count: number;
-    /** Facet value */
-    value: string;
-};
-export type SearchFacetResponseDto = {
-    counts: SearchFacetCountResponseDto[];
-    /** Facet field name */
-    fieldName: string;
-};
-export type SearchAlbumResponseDto = {
-    /** Number of albums in this page */
-    count: number;
-    facets: SearchFacetResponseDto[];
-    items: AlbumResponseDto[];
-    /** Total number of matching albums */
-    total: number;
-};
 export type SearchAssetResponseDto = {
     /** Number of assets in this page */
     count: number;
-    facets: SearchFacetResponseDto[];
     items: AssetResponseDto[];
     /** Cursor for the next page of results */
     nextCursor: string | null;
@@ -3049,7 +3044,6 @@ export type SearchAssetResponseDto = {
     nextPage: string | null;
 };
 export type SearchResponseDto = {
-    albums: SearchAlbumResponseDto;
     assets: SearchAssetResponseDto;
 };
 export type PlacesResponseDto = {
@@ -3344,8 +3338,6 @@ export type ServerConfigDto = {
     userDeleteDelay: number;
 };
 export type ServerFeaturesDto = {
-    /** Whether the backups feature is enabled */
-    backups: boolean;
     /** Whether config file is available */
     configFile: boolean;
     /** Whether duplicate detection is enabled */
@@ -4435,6 +4427,43 @@ export type SyncUserV1 = {
     name: string;
     /** User profile changed at */
     profileChangedAt: string;
+};
+export type UploadAssetData = {
+    /** File creation date */
+    "file-created-at": string;
+    /** File modification date */
+    "file-modified-at": string;
+    /** iCloud identifier for assets from iOS devices */
+    "i-cloud-id"?: string;
+    /** Favorite status */
+    "is-favorite"?: boolean;
+    /** Live photo ID for assets from iOS devices */
+    "live-photo-video-id"?: string;
+    /** Original filename; non-ASCII names must be sent as a display string */
+    "original-file-name": string;
+    visibility?: AssetVisibility;
+};
+export type ValidationIssueDto = {
+    code: ValidationIssueCode;
+    /** Whether the value must equal the minimum/maximum (fixed length) */
+    exact?: boolean;
+    format?: ValidationFormat;
+    /** Whether the minimum or maximum is allowed itself */
+    inclusive?: boolean;
+    /** Maximum, for too_big */
+    maximum?: number;
+    /** English error message */
+    message: string;
+    /** Minimum, for too_small */
+    minimum?: number;
+    /** Path to the failed field, array indices as strings */
+    path: string[];
+};
+export type ValidationErrorResponseDto = {
+    /** Validation issues */
+    errors: ValidationIssueDto[];
+    /** Error message */
+    message: string;
 };
 /**
  * List all activities
@@ -8682,6 +8711,133 @@ export function restoreAssets({ bulkIdsDto }: {
     })));
 }
 /**
+ * Get upload options
+ */
+export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/uploads", {
+        ...opts,
+        method: "OPTIONS"
+    }));
+}
+/**
+ * Start an upload
+ */
+export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData, body }: {
+    key?: string;
+    reprDigest: string;
+    slug?: string;
+    uploadComplete?: "?0" | "?1";
+    uploadDraftInteropVersion?: number;
+    uploadLength?: number;
+    xImmichAssetData: string;
+    body?: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 104;
+    } | {
+        status: 200;
+        data: AssetMediaResponseDto;
+    } | {
+        status: 201;
+    }>(`/uploads${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "POST",
+        body,
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            "repr-digest": reprDigest,
+            "upload-complete": uploadComplete,
+            "upload-draft-interop-version": uploadDraftInteropVersion,
+            "upload-length": uploadLength,
+            "x-immich-asset-data": xImmichAssetData
+        })
+    }));
+}
+/**
+ * Cancel an upload
+ */
+export function cancelUpload({ id, key, slug }: {
+    id: string;
+    key?: string;
+    slug?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Get upload status
+ */
+export function getUploadStatus({ id, key, slug }: {
+    id: string;
+    key?: string;
+    slug?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Resume an upload
+ */
+export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset, body }: {
+    id: string;
+    key?: string;
+    slug?: string;
+    uploadComplete: "?0" | "?1";
+    uploadLength?: number;
+    uploadOffset: number;
+    body?: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMediaResponseDto;
+    } | {
+        status: 204;
+    } | {
+        status: 409;
+    }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "PATCH",
+        body,
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            "upload-complete": uploadComplete,
+            "upload-length": uploadLength,
+            "upload-offset": uploadOffset
+        })
+    }));
+}
+/**
+ * Upload a sidecar
+ */
+export function uploadSidecar({ id, key, slug, body }: {
+    id: string;
+    key?: string;
+    slug?: string;
+    body: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}/sidecar${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "PUT",
+        body
+    }));
+}
+/**
  * Get all users
  */
 export function searchUsers(opts?: Oazapfts.RequestOpts) {
@@ -9579,6 +9735,8 @@ export enum JobName {
     AssetFileMigration = "AssetFileMigration",
     AssetGenerateThumbnailsQueueAll = "AssetGenerateThumbnailsQueueAll",
     AssetGenerateThumbnails = "AssetGenerateThumbnails",
+    AssetUploadCleanup = "AssetUploadCleanup",
+    AssetUploadCleanupQueueAll = "AssetUploadCleanupQueueAll",
     AuditTableCleanup = "AuditTableCleanup",
     AuthChallengeCleanup = "AuthChallengeCleanup",
     DatabaseBackup = "DatabaseBackup",
@@ -9797,10 +9955,32 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    ResumableUploads = 5
 }
 export enum UserMetadataKey {
     Preferences = "preferences",
     License = "license",
     Onboarding = "onboarding"
+}
+export enum ValidationIssueCode {
+    InvalidType = "invalid_type",
+    InvalidValue = "invalid_value",
+    InvalidUnion = "invalid_union",
+    InvalidElement = "invalid_element",
+    InvalidKey = "invalid_key",
+    InvalidFormat = "invalid_format",
+    TooSmall = "too_small",
+    TooBig = "too_big",
+    NotMultipleOf = "not_multiple_of",
+    UnrecognizedKeys = "unrecognized_keys",
+    Custom = "custom"
+}
+export enum ValidationFormat {
+    Email = "email",
+    Url = "url",
+    Uuid = "uuid",
+    Date = "date",
+    Datetime = "datetime",
+    Regex = "regex"
 }
