@@ -13,7 +13,7 @@ import { OpenTelemetryModule } from 'nestjs-otel';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandsAndQuestions } from 'src/commands/index.js';
-import { IWorker, serverVersion } from 'src/constants.js';
+import { DEFAULT_EXTERNAL_DOMAIN, IWorker, serverVersion } from 'src/constants.js';
 import { controllers } from 'src/controllers/index.js';
 import { ImmichEnvironment, ImmichWorker } from 'src/enum.js';
 import { MaintenanceAuthGuard } from 'src/maintenance/maintenance-auth.guard.js';
@@ -171,7 +171,7 @@ export class ApiModule extends BaseModule {
         dialect: getKyselyConfig(database.config).dialect,
         statePath: futoBackupsStatePath,
         cachePath: futoBackupsCachePath,
-        externalBaseUrl: 'https://my.immich.app',
+        externalBaseUrl: DEFAULT_EXTERNAL_DOMAIN,
         requireWsAuth: true,
         requireLock: true,
         developmentMode: isFutoBackupsDevelopmentMode,

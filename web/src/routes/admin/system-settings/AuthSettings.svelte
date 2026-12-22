@@ -5,13 +5,12 @@
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
-  import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import AuthDisableLoginConfirmModal from '#lib/modals/AuthDisableLoginConfirmModal.svelte';
   import { unlinkAllOAuthAccountsAdminMutation } from '#lib/queries/auth-admin.query.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { createAdminConfigField, getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { OAuthTokenEndpointAuthMethod } from '@immich/sdk';
-  import { Button, IconButton, Link, Text, modalManager } from '@immich/ui';
+  import { Button, IconButton, Text, modalManager } from '@immich/ui';
   import { mdiPlus, mdiRestart, mdiTrashCanOutline } from '@mdi/js';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -69,14 +68,6 @@
           subtitle={$t('admin.oauth_settings_description')}
         >
           <div class="ms-4 mt-4 flex flex-col gap-4">
-            <Text size="small">
-              <FormatMessage key="admin.oauth_settings_more_details">
-                {#snippet children({ message })}
-                  <Link href="https://docs.immich.app/administration/oauth">{message}</Link>
-                {/snippet}
-              </FormatMessage>
-            </Text>
-
             <SettingSwitch
               title={$t('admin.oauth_enable_description')}
               key="oauth.enabled"

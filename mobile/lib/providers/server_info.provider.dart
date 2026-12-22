@@ -1,16 +1,13 @@
 import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/models/server_info/server_config.model.dart';
 import 'package:immich_mobile/models/server_info/server_disk_info.model.dart';
 import 'package:immich_mobile/models/server_info/server_features.model.dart';
 import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:immich_mobile/services/server_info.service.dart';
-import 'package:immich_mobile/utils/semver.dart';
 import 'package:logging/logging.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   ServerInfoNotifier(this._serverInfoService)
@@ -51,36 +48,12 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
         return;
       }
 
-      await _checkServerVersionMismatch(serverVersion);
+      state = state.copyWith(serverVersion: serverVersion, versionStatus: VersionStatus.upToDate);
     } catch (e, stackTrace) {
       _log.severe("Failed to get server version", e, stackTrace);
       state = state.copyWith(versionStatus: VersionStatus.error);
       return;
     }
-  }
-
-  Future<void> _checkServerVersionMismatch(ServerVersion serverVersion, {ServerVersion? latestVersion}) async {
-    state = state.copyWith(serverVersion: serverVersion, latestVersion: latestVersion ?? state.latestVersion);
-
-    final packageInfo = await PackageInfo.fromPlatform();
-    final SemVer clientVersion = SemVer.fromString(packageInfo.version);
-
-    if (serverVersion < clientVersion || (latestVersion != null && serverVersion < latestVersion)) {
-      state = state.copyWith(versionStatus: VersionStatus.serverOutOfDate);
-      return;
-    }
-
-    if (clientVersion < serverVersion && clientVersion.differenceType(serverVersion) != SemVerType.patch) {
-      state = state.copyWith(versionStatus: VersionStatus.clientOutOfDate);
-      return;
-    }
-
-    state = state.copyWith(versionStatus: VersionStatus.upToDate);
-  }
-
-  void handleReleaseInfo(ServerVersion serverVersion, ServerVersion? latestVersion) {
-    // Update local server version
-    unawaited(_checkServerVersionMismatch(serverVersion, latestVersion: latestVersion));
   }
 
   Future<void> getServerFeatures() async {
@@ -104,11 +77,6 @@ final serverInfoProvider = StateNotifierProvider<ServerInfoNotifier, ServerInfo>
   return ServerInfoNotifier(ref.read(serverInfoServiceProvider));
 });
 
-final versionWarningPresentProvider = Provider.family<bool, UserDto?>((ref, user) {
-  final serverInfo = ref.watch(serverInfoProvider);
-  return switch (serverInfo.versionStatus) {
-    VersionStatus.clientOutOfDate || VersionStatus.error => true,
-    VersionStatus.serverOutOfDate => serverInfo.latestVersion != null && (user?.isAdmin ?? false),
-    VersionStatus.upToDate => false,
-  };
+final versionWarningPresentProvider = Provider<bool>((ref) {
+  return ref.watch(serverInfoProvider).versionStatus == VersionStatus.error;
 });

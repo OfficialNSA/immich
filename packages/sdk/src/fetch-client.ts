@@ -279,11 +279,6 @@ export type AdminConfigFacesDto = {
 export type AdminConfigMetadataDto = {
     faces: AdminConfigFacesDto;
 };
-export type AdminConfigNewVersionCheckDto = {
-    channel: ReleaseChannel;
-    /** Enabled */
-    enabled: boolean;
-};
 export type AdminConfigNightlyTasksDto = {
     /** Cluster new faces */
     clusterNewFaces: boolean;
@@ -466,7 +461,6 @@ export type AdminConfigDto = {
     machineLearning: AdminConfigMachineLearningDto;
     map: AdminConfigMapDto;
     metadata: AdminConfigMetadataDto;
-    newVersionCheck: AdminConfigNewVersionCheckDto;
     nightlyTasks: AdminConfigNightlyTasksDto;
     notifications: AdminConfigNotificationsDto;
     oauth: AdminConfigOAuthDto;
@@ -3296,18 +3290,6 @@ export type ServerAboutResponseDto = {
     thirdPartySupportUrl?: string;
     /** Server version */
     version: string;
-    /** URL to version information */
-    versionUrl: string;
-};
-export type ServerApkLinksDto = {
-    /** APK download link for ARM64 v8a architecture */
-    arm64v8a: string;
-    /** APK download link for ARM EABI v7a architecture */
-    armeabiv7a: string;
-    /** APK download link for universal architecture */
-    universal: string;
-    /** APK download link for x86_64 architecture */
-    x86_64: string;
 };
 export type ServerConfigDto = {
     /** External domain URL */
@@ -3447,12 +3429,6 @@ export type ServerVersionResponseDto = {
     patch: number;
     /** Pre-release version number */
     prerelease: number | null;
-};
-export type VersionCheckStateResponseDto = {
-    /** Last check timestamp */
-    checkedAt: string | null;
-    /** Release version */
-    releaseVersion: string | null;
 };
 export type ServerVersionHistoryResponseDto = {
     /** When this version was first seen */
@@ -3855,16 +3831,6 @@ export type WorkflowShareResponseDto = {
     trigger: WorkflowTrigger;
 };
 export type LicenseResponseDto = UserLicense;
-export type ReleaseEventV1 = {
-    /** When the server last checked for a latest version. As an ISO timestamp */
-    checkedAt: string;
-    /** Whether a new version is available */
-    isAvailable: boolean;
-    releaseVersion: ServerVersionResponseDto;
-    serverVersion: ServerVersionResponseDto;
-    /** Release type */
-    "type": ReleaseType | null;
-};
 export type SyncAckV1 = {};
 export type SyncAlbumDeleteV1 = {
     /** Album ID */
@@ -7819,17 +7785,6 @@ export function getAboutInfo(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
- * Get APK links
- */
-export function getApkLinks(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: ServerApkLinksDto;
-    }>("/server/apk-links", {
-        ...opts
-    }));
-}
-/**
  * Get config
  */
 export function getServerConfig(opts?: Oazapfts.RequestOpts) {
@@ -7940,17 +7895,6 @@ export function getServerVersion(opts?: Oazapfts.RequestOpts) {
         status: 200;
         data: ServerVersionResponseDto;
     }>("/server/version", {
-        ...opts
-    }));
-}
-/**
- * Get version check status
- */
-export function getVersionCheck(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: VersionCheckStateResponseDto;
-    }>("/server/version-check", {
         ...opts
     }));
 }
@@ -8399,17 +8343,6 @@ export function getReverseGeocodingState(opts?: Oazapfts.RequestOpts) {
         status: 200;
         data: ReverseGeocodingStateResponseDto;
     }>("/system-metadata/reverse-geocoding-state", {
-        ...opts
-    }));
-}
-/**
- * Retrieve version check state
- */
-export function getVersionCheckState(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: VersionCheckStateResponseDto;
-    }>("/system-metadata/version-check-state", {
         ...opts
     }));
 }
@@ -9317,10 +9250,6 @@ export enum LogLevel {
     Error = "error",
     Fatal = "fatal"
 }
-export enum ReleaseChannel {
-    Stable = "stable",
-    ReleaseCandidate = "releaseCandidate"
-}
 export enum OAuthTokenEndpointAuthMethod {
     ClientSecretPost = "client_secret_post",
     ClientSecretBasic = "client_secret_basic"
@@ -9516,10 +9445,8 @@ export enum Permission {
     PluginUpdate = "plugin.update",
     PluginDelete = "plugin.delete",
     ServerAbout = "server.about",
-    ServerApkLinks = "server.apkLinks",
     ServerStorage = "server.storage",
     ServerStatistics = "server.statistics",
-    ServerVersionCheck = "server.versionCheck",
     ServerLicenseRead = "serverLicense.read",
     ServerLicenseUpdate = "serverLicense.update",
     ServerLicenseDelete = "serverLicense.delete",
@@ -9777,7 +9704,6 @@ export enum JobName {
     StorageTemplateMigration = "StorageTemplateMigration",
     StorageTemplateMigrationSingle = "StorageTemplateMigrationSingle",
     TagCleanup = "TagCleanup",
-    VersionCheck = "VersionCheck",
     OcrQueueAll = "OcrQueueAll",
     Ocr = "Ocr",
     CaptionQueueAll = "CaptionQueueAll",
@@ -9941,15 +9867,6 @@ export enum WorkflowResult {
 }
 export enum MemoryTypeV1 {
     OnThisDay = "on_this_day"
-}
-export enum ReleaseType {
-    Major = "major",
-    Premajor = "premajor",
-    Minor = "minor",
-    Preminor = "preminor",
-    Patch = "patch",
-    Prepatch = "prepatch",
-    Prerelease = "prerelease"
 }
 export enum ServerFeatureLevel {
     FeatureLevel = 1,

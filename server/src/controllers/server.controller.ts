@@ -4,7 +4,6 @@ import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   ServerAboutResponseDto,
-  ServerApkLinksDto,
   ServerConfigDto,
   ServerFeaturesDto,
   ServerMediaTypesResponseDto,
@@ -14,11 +13,9 @@ import {
   ServerVersionHistoryResponseDto,
   ServerVersionResponseDto,
 } from 'src/dtos/server.dto.js';
-import { VersionCheckStateResponseDto } from 'src/dtos/system-metadata.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Authenticated } from 'src/middleware/auth.guard.js';
 import { ServerService } from 'src/services/server.service.js';
-import { SystemMetadataService } from 'src/services/system-metadata.service.js';
 import { VersionService } from 'src/services/version.service.js';
 
 @ApiTags(ApiTag.Server)
@@ -26,7 +23,6 @@ import { VersionService } from 'src/services/version.service.js';
 export class ServerController {
   constructor(
     private service: ServerService,
-    private systemMetadataService: SystemMetadataService,
     private versionService: VersionService,
   ) {}
 
@@ -39,17 +35,6 @@ export class ServerController {
   })
   getAboutInfo(): Promise<ServerAboutResponseDto> {
     return this.service.getAboutInfo();
-  }
-
-  @Get('apk-links')
-  @Authenticated({ permission: Permission.ServerApkLinks })
-  @Endpoint({
-    summary: 'Get APK links',
-    description: 'Retrieve links to the APKs for the current server version.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
-  })
-  getApkLinks(): ServerApkLinksDto {
-    return this.service.getApkLinks();
   }
 
   @Get('storage')
@@ -181,16 +166,5 @@ export class ServerController {
   })
   deleteServerLicense(): Promise<void> {
     return this.service.deleteLicense();
-  }
-
-  @Get('version-check')
-  @Authenticated({ permission: Permission.ServerVersionCheck })
-  @Endpoint({
-    summary: 'Get version check status',
-    description: 'Retrieve information about the last time the version check ran.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
-  })
-  getVersionCheck(): Promise<VersionCheckStateResponseDto> {
-    return this.systemMetadataService.getVersionCheckState();
   }
 }

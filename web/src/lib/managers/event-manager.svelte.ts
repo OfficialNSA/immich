@@ -4,7 +4,6 @@ import type {
   AssetBulkUpdateDto,
   AssetResponseDto,
   LoginResponseDto,
-  ReleaseEventV1,
   StackResponseDto,
   UserAdminResponseDto,
 } from '@immich/sdk';
@@ -47,8 +46,6 @@ export type Events = {
 
   SessionLocked: [];
   SessionDelete: [];
-
-  ReleaseEvent: [ReleaseEventV1];
 
   WebsocketConnect: [];
 };

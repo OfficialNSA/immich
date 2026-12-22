@@ -29,7 +29,6 @@ const ADMIN_ROUTES = new Set([
   'GET system-config/storage-template-options',
   'GET system-metadata/admin-onboarding',
   'GET system-metadata/reverse-geocoding-state',
-  'GET system-metadata/version-check-state',
   'PATCH libraries/:id',
   'POST jobs',
   'POST libraries',

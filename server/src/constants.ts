@@ -14,11 +14,13 @@ import { Resource } from 'src/resource-paths.js';
 
 export const IMMICH_SERVER_START = 'Immich Server is listening';
 
+export const DEFAULT_EXTERNAL_DOMAIN = 'http://localhost:2283';
+
 export const ErrorMessages = {
-  InconsistentMediaLocation:
-    'Detected an inconsistent media location. For more information, see https://docs.immich.app/errors#inconsistent-media-location',
-  SchemaDrift: `Detected schema drift. For more information, see https://docs.immich.app/errors#schema-drift`,
-  TypeOrmUpgrade: 'Invalid upgrade path. For more information, see https://docs.immich.app/errors/#typeorm-upgrade',
+  InconsistentMediaLocation: 'Detected an inconsistent media location.',
+  SchemaDrift: 'Detected schema drift.',
+  TypeOrmUpgrade:
+    'Invalid upgrade path. The database was created by an Immich version that is too old to upgrade from directly.',
 };
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';

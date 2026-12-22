@@ -15,7 +15,6 @@ const readOperations = new Set<OperationId>([
   'checkBulkUpload',
   'previewStorageTemplate',
 ]);
-const activationPattern = /^\/api\/v1\/activate\/([^/]+)$/;
 
 export type Response = {
   status: number;
@@ -114,11 +113,6 @@ export class Dispatcher {
   }
 
   async dispatch(method: string, url: URL, body: unknown): Promise<Response> {
-    const activation = activationPattern.exec(url.pathname);
-    if (activation) {
-      return this.activate(decodeURIComponent(activation[1]));
-    }
-
     const futoBackupsRead = method === 'GET' ? this.futoBackupsReads.get(url.pathname) : undefined;
     if (futoBackupsRead) {
       return { status: 200, json: futoBackupsRead };
@@ -164,13 +158,5 @@ export class Dispatcher {
       return { status: result.status ?? 200, json: result.json, headers: result.headers };
     }
     return { status: result?.status ?? 204, headers: result?.headers };
-  }
-
-  private activate(licenseKey: string): Response {
-    const activationKey = this.data.getActivationKey(licenseKey);
-    const headers = { 'Access-Control-Allow-Origin': '*' };
-    return activationKey
-      ? { status: 200, body: activationKey, contentType: 'text/plain', headers }
-      : { status: 404, headers };
   }
 }

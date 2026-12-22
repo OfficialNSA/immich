@@ -21,8 +21,6 @@ import {
   LogLevelSchema,
   OAuthTokenEndpointAuthMethod,
   OAuthTokenEndpointAuthMethodSchema,
-  ReleaseChannel,
-  ReleaseChannelSchema,
   ToneMapping,
   ToneMappingSchema,
   TranscodeHardwareAcceleration,
@@ -418,9 +416,6 @@ const AdminConfigSchemaWithVisibility = z
         extractEmbedded: configBool.describe('Extract embedded'),
       })
       .meta({ id: 'AdminConfigImageDto' }),
-    newVersionCheck: z
-      .object({ enabled: configBool.describe('Enabled'), channel: ReleaseChannelSchema })
-      .meta({ id: 'AdminConfigNewVersionCheckDto' }),
     nightlyTasks: z
       .object({
         startTime: z.iso
@@ -883,10 +878,6 @@ export const defaults = Object.freeze<SystemConfig>({
       progressive: false,
       effort: ImageEffort.Medium,
     },
-  },
-  newVersionCheck: {
-    enabled: true,
-    channel: ReleaseChannel.Stable,
   },
   nightlyTasks: {
     startTime: '00:00',

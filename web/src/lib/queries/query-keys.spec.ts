@@ -85,7 +85,6 @@ import {
   getSupportedMediaTypesQuery,
   getVersionHistoryQuery,
 } from '#lib/queries/server-info.query.ts';
-import { getServerLicenseQuery } from '#lib/queries/server-license.query.ts';
 import { getSessionsQuery } from '#lib/queries/session.query.ts';
 import { getAllSharedLinksQuery, getMySharedLinkQuery, getSharedLinkQuery } from '#lib/queries/shared-link.query.ts';
 import { getStackQuery } from '#lib/queries/stack.query.ts';
@@ -210,7 +209,6 @@ const queries: Record<string, QueryFactory> = {
   getSupportedMediaTypesQuery: () => getSupportedMediaTypesQuery(),
   getServerStatisticsQuery: () => getServerStatisticsQuery(),
   getServerVersionQuery: () => getServerVersionQuery(),
-  getServerLicenseQuery: () => getServerLicenseQuery(),
   getSessionsQuery: () => getSessionsQuery(),
   getAllSharedLinksQuery: () => getAllSharedLinksQuery({ albumId: id }),
   getSharedLinkQuery: () => getSharedLinkQuery(id),

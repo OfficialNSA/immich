@@ -17,13 +17,13 @@
   } from '#lib/queries/config-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import type { AdminConfigStorageTemplateDto } from '@immich/sdk';
-  import { Code, Heading, IconButton, Link, Text, modalManager } from '@immich/ui';
+  import { Code, Heading, IconButton, Text, modalManager } from '@immich/ui';
   import { mdiInformationOutline } from '@mdi/js';
   import { keepPreviousData } from '@tanstack/svelte-query';
   import { cloneDeep, debounce } from 'lodash-es';
   import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { fade, slide } from 'svelte/transition';
+  import { slide } from 'svelte/transition';
 
   type Props = {
     minified?: boolean;
@@ -236,24 +236,6 @@
 {/snippet}
 
 <section class="mt-2 dark:text-immich-dark-fg">
-  {#if !minified}
-    <div in:fade={{ duration }} class="mx-4 flex flex-col gap-4 py-4">
-      <p class="text-sm dark:text-immich-dark-fg">
-        <FormatMessage key="admin.storage_template_more_details">
-          {#snippet children({ tag, message })}
-            {#if tag === 'template-link'}
-              <Link href="https://docs.immich.app/administration/storage-template">{message}</Link>
-            {:else if tag === 'implications-link'}
-              <Link href="https://docs.immich.app/administration/backup-and-restore#asset-types-and-storage-locations">
-                {message}
-              </Link>
-            {/if}
-          {/snippet}
-        </FormatMessage>
-      </p>
-    </div>
-  {/if}
-
   {#if templateOptions}
     <div id="directory-path-builder" class="flex flex-col gap-4 {minified ? '' : 'ms-4 mt-4'}">
       <div class="flex flex-col gap-2">

@@ -8,7 +8,6 @@ import 'package:flutter_svg/svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
-import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/cast.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
@@ -104,8 +103,7 @@ class _ProfileIndicator extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    final bool versionWarningPresent = ref.watch(versionWarningPresentProvider(user));
-    final serverInfoState = ref.watch(serverInfoProvider);
+    final bool versionWarningPresent = ref.watch(versionWarningPresentProvider);
 
     const widgetSize = 32.0;
 
@@ -139,11 +137,9 @@ class _ProfileIndicator extends ConsumerWidget {
         label: _BadgeLabel(
           Icon(
             Icons.info,
-            color: serverInfoState.versionStatus == VersionStatus.error
-                ? context.colorScheme.error
-                : context.primaryColor,
+            color: context.colorScheme.error,
             size: widgetSize / 2 - 3,
-            semanticLabel: context.t.new_version_available,
+            semanticLabel: context.t.unable_to_check_version,
           ),
         ),
         backgroundColor: Colors.transparent,

@@ -7,7 +7,8 @@ import { load } from './+page.ts';
 
 test('finishes onboarding as a user', async ({ data, router, render, settle, api, app }) => {
   data.user.isAdmin = false;
-  await router.goto(Route.onboarding({ step: 'mobile_app' }));
+  api.on({ getCalendars: () => ({ json: [] }) });
+  await router.goto(Route.onboarding({ step: 'calendars' }));
   await render(Page, load);
 
   await app.onboarding.doneButton.click();
@@ -20,7 +21,7 @@ test('finishes onboarding as a user', async ({ data, router, render, settle, api
 
 test('finishes onboarding as an admin', async ({ data, router, render, settle, api, app }) => {
   data.isOnboarded = false;
-  await router.goto(Route.onboarding({ step: 'mobile_app' }));
+  await router.goto(Route.onboarding({ step: 'backup' }));
   await render(Page, load);
 
   await app.onboarding.doneButton.click();
@@ -39,8 +40,11 @@ test('stays on the last step when finishing as an admin fails', async ({
   logger,
   app,
 }) => {
-  api.on({ updateAdminOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
-  await router.goto(Route.onboarding({ step: 'mobile_app' }));
+  api.on({
+    getCalendars: () => ({ json: [] }),
+    updateAdminOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }),
+  });
+  await router.goto(Route.onboarding({ step: 'calendars' }));
   await render(Page, load);
 
   await app.onboarding.doneButton.click();

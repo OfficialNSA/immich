@@ -13,8 +13,3 @@ export class ReverseGeocodingStateResponseDto extends createZodDto({
   lastUpdate: z.string().nullable().describe('Last update timestamp'),
   lastImportFileName: z.string().nullable().describe('Last import file name'),
 }) {}
-
-export class VersionCheckStateResponseDto extends createZodDto({
-  checkedAt: z.string().nullable().describe('Last check timestamp'),
-  releaseVersion: z.string().nullable().describe('Release version'),
-}) {}

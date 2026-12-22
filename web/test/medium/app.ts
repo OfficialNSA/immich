@@ -18,11 +18,7 @@ export const createApp = (page: Page, data: MockData) => {
   const memoryRoot = page.getByTestId('memory-viewer');
   const memoryGallery = page.getByTestId('memory-gallery');
   const dialog = page.getByRole('dialog');
-  const sidebar = page.getByTestId('sidebar-parent');
   const accountButton = page.getByRole('button').and(page.getByTitle(/\(.+@.+\)$/));
-  const purchasePanel = dialog.filter({
-    has: page.getByRole('heading', { name: 'purchase_panel_title', exact: true }),
-  });
 
   return {
     dialog,
@@ -113,12 +109,6 @@ export const createApp = (page: Page, data: MockData) => {
       },
       apiKeys: {
         name: (name: string) => page.getByRole('cell', { name, exact: true }),
-      },
-      purchase: {
-        productKeyInput: page.getByPlaceholder(/^IMCL-/),
-        activateButton: button('purchase_button_activate'),
-        removeKeyButton: button('purchase_button_remove_key'),
-        title: (title: string) => page.getByText(title, { exact: true }),
       },
     },
 
@@ -259,12 +249,6 @@ export const createApp = (page: Page, data: MockData) => {
       favoritesLink: link('favorites'),
       archiveLink: link('archive'),
       trashLink: link('trash'),
-      purchaseInfo: {
-        buyButton: sidebar.getByRole('button', { name: 'purchase_button_buy_immich' }),
-        panel: purchasePanel,
-        neverShowAgainButton: purchasePanel.getByRole('button', { name: 'purchase_button_never_show_again' }),
-        remindMeButton: purchasePanel.getByRole('button', { name: 'purchase_button_reminder' }),
-      },
     },
 
     navbar: {
@@ -487,7 +471,7 @@ const createTimeline = (page: Page, data: MockData) => {
 const createFolders = (page: Page) => {
   const content = page.locator('section', { has: page.locator('[data-thumbnail-focus-container]') }).last();
   const currentScrollTop = () => content.evaluate((element) => element.scrollTop);
-  const folder = (name: string) => page.getByRole('button', { name, exact: true });
+  const folder = (name: string) => page.getByRole('link', { name, exact: true });
 
   return {
     currentScrollTop,

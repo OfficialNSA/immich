@@ -20,8 +20,7 @@ const messages = {
   nightlyVersion: ({ name, extension, version }: NightlyVersionArgs) => `
     The ${name} extension version is ${version}, which means it is a nightly release.
 
-    Please run 'DROP EXTENSION IF EXISTS ${extension}' and switch to a release version.
-    See https://docs.immich.app/guides/database-queries for how to query the database.`,
+    Please run 'DROP EXTENSION IF EXISTS ${extension}' and switch to a release version.`,
   outOfRange: ({ name, version, range }: OutOfRangeArgs) =>
     `The ${name} extension version is ${version}, but Immich only supports ${range}.
     Please change ${name} to a compatible version in the Postgres instance.`,
@@ -30,21 +29,18 @@ const messages = {
     Please ensure the Postgres instance has ${name} installed.
 
     If the Postgres instance already has ${name} installed, Immich may not have the necessary permissions to activate it.
-    In this case, please run 'CREATE EXTENSION IF NOT EXISTS ${extension} CASCADE' manually as a superuser.
-    See https://docs.immich.app/guides/database-queries for how to query the database.`,
+    In this case, please run 'CREATE EXTENSION IF NOT EXISTS ${extension} CASCADE' manually as a superuser.`,
   updateFailed: ({ name, extension, availableVersion }: UpdateFailedArgs) =>
     `The ${name} extension can be updated to ${availableVersion}.
     Immich attempted to update the extension, but failed to do so.
     This may be because Immich does not have the necessary permissions to update the extension.
 
-    Please run 'ALTER EXTENSION ${extension} UPDATE' manually as a superuser.
-    See https://docs.immich.app/guides/database-queries for how to query the database.`,
+    Please run 'ALTER EXTENSION ${extension} UPDATE' manually as a superuser.`,
   dropFailed: ({ name, extension }: DropFailedArgs) =>
     `The ${name} extension is no longer needed, but could not be dropped.
     This may be because Immich does not have the necessary permissions to drop the extension.
 
-    Please run 'DROP EXTENSION ${extension};' manually as a superuser.
-    See https://docs.immich.app/guides/database-queries for how to query the database.`,
+    Please run 'DROP EXTENSION ${extension};' manually as a superuser.`,
   invalidDowngrade: ({ name, installedVersion, availableVersion }: InvalidDowngradeArgs) =>
     `The database currently has ${name} ${installedVersion} activated, but the Postgres instance only has ${availableVersion} available.
     This most likely means the extension was downgraded.
@@ -134,7 +130,7 @@ export class DatabaseService extends BaseService {
     if (drift.items.length === 0) {
       this.logger.log('No schema drift detected');
     } else {
-      this.logger.warn(`${ErrorMessages.SchemaDrift} or run \`immich-admin schema-check\``);
+      this.logger.warn(`${ErrorMessages.SchemaDrift} Run \`immich-admin schema-check\` for details.`);
       for (const warning of drift.asHuman()) {
         this.logger.warn(`  - ${warning}`);
       }

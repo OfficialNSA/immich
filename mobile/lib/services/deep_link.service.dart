@@ -56,33 +56,6 @@ class DeepLinkService {
     };
   }
 
-  Future<PageRouteInfo?> handleMyImmichApp(PlatformDeepLink link, WidgetRef ref) async {
-    final path = link.uri.path;
-
-    const uuidRegex = r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-    final assetRegex = RegExp('/photos/($uuidRegex)');
-    final albumRegex = RegExp('/albums/($uuidRegex)');
-    final peopleRegex = RegExp('/people/($uuidRegex)');
-
-    if (assetRegex.hasMatch(path)) {
-      final assetId = assetRegex.firstMatch(path)?.group(1) ?? '';
-      // /albums/<albumId>/photos/<assetId> links carry the album context,
-      // which drives the like/comment UI in the viewer
-      final albumId = albumRegex.firstMatch(path)?.group(1);
-      return _buildAssetDeepLink(assetId, ref, albumId: albumId);
-    }
-    if (albumRegex.hasMatch(path)) {
-      final albumId = albumRegex.firstMatch(path)?.group(1) ?? '';
-      return _buildAlbumDeepLink(albumId);
-    }
-    if (peopleRegex.hasMatch(path)) {
-      final peopleId = peopleRegex.firstMatch(path)?.group(1) ?? '';
-      return _buildPeopleDeepLink(peopleId, ref);
-    }
-
-    return null;
-  }
-
   Future<PageRouteInfo?> _buildMemoryDeepLink(String? memoryId) async {
     List<Memory> memories = [];
 
@@ -106,19 +79,16 @@ class DeepLinkService {
     return MemoryRoute(memories: memories, memoryIndex: 0);
   }
 
-  Future<PageRouteInfo?> _buildAssetDeepLink(String assetId, WidgetRef ref, {String? albumId}) async {
+  Future<PageRouteInfo?> _buildAssetDeepLink(String assetId, WidgetRef ref) async {
     final asset = await _betaAssetService.getRemoteAsset(assetId);
     if (asset == null || asset.isLocked) {
       return null;
     }
 
-    final album = albumId != null ? await _betaRemoteAlbumService.get(albumId) : null;
-
     AssetViewer.setAsset(ref, asset);
     return AssetViewerRoute(
       initialIndex: 0,
       timelineService: _betaTimelineFactory.fromAssets([asset], asset.isTrashed ? .trash : .deepLink),
-      currentAlbum: album,
     );
   }
 

@@ -11,7 +11,13 @@ import {
 import { get, isArray, isDate, isEmpty, isObject, orderBy, unset } from 'lodash-es';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { CLIP_MODEL_INFO, JOBS_ASSET_PAGINATION_SIZE, endpointTags, serverVersion } from 'src/constants.js';
+import {
+  CLIP_MODEL_INFO,
+  DEFAULT_EXTERNAL_DOMAIN,
+  JOBS_ASSET_PAGINATION_SIZE,
+  endpointTags,
+  serverVersion,
+} from 'src/constants.js';
 import { extraModels } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { ValidationErrorResponseDto } from 'src/dtos/validation-error.dto.js';
@@ -49,7 +55,7 @@ export const getMethodNames = (instance: any) => {
   return methods;
 };
 
-export const getExternalDomain = (server: SystemConfig['server'], defaultDomain = 'https://my.immich.app') =>
+export const getExternalDomain = (server: SystemConfig['server'], defaultDomain = DEFAULT_EXTERNAL_DOMAIN) =>
   server.externalDomain || defaultDomain;
 
 /** @returns a list of strings representing the keys of the object in dot notation */

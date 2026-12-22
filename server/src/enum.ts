@@ -274,10 +274,8 @@ export enum Permission {
   PluginDelete = 'plugin.delete',
 
   ServerAbout = 'server.about',
-  ServerApkLinks = 'server.apkLinks',
   ServerStorage = 'server.storage',
   ServerStatistics = 'server.statistics',
-  ServerVersionCheck = 'server.versionCheck',
 
   ServerLicenseRead = 'serverLicense.read',
   ServerLicenseUpdate = 'serverLicense.update',
@@ -405,7 +403,6 @@ export enum SystemMetadataKey {
   Setup = 'setup',
   SystemConfig = 'system-config',
   SystemFlags = 'system-flags',
-  VersionCheckState = 'version-check-state',
   License = 'license',
   IntegrityChecksumCheckpoint = 'integrity-checksum-checkpoint',
 }
@@ -994,8 +991,6 @@ export enum JobName {
 
   TagCleanup = 'TagCleanup',
 
-  VersionCheck = 'VersionCheck',
-
   // OCR
   OcrQueueAll = 'OcrQueueAll',
   Ocr = 'Ocr',
@@ -1076,7 +1071,6 @@ export enum DatabaseLock {
   MaintenanceOperation = 621,
   MemoryCreation = 777,
   IntegrityCheck = 67,
-  VersionCheck = 800,
   HlsSessionCleanup = 850,
   FacialRecognition = 900,
   DuplicateDetection = 1000,
@@ -1281,17 +1275,9 @@ export const AssetVisibilitySchema = z
   .describe('Asset visibility')
   .meta({ id: 'AssetVisibility' });
 
-export enum ReleaseChannel {
-  Stable = 'stable',
-  ReleaseCandidate = 'releaseCandidate',
-}
-
-export const ReleaseChannelSchema = z.enum(ReleaseChannel).describe('Release channel').meta({ id: 'ReleaseChannel' });
-
 export enum CronJob {
   LibraryScan = 'LibraryScan',
   NightlyJobs = 'NightlyJobs',
-  VersionCheck = 'VersionCheck',
   QueueHistory = 'QueueHistory',
 }
 

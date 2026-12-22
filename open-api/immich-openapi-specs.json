@@ -14814,56 +14814,6 @@
         "x-immich-state": "Stable"
       }
     },
-    "/server/apk-links": {
-      "get": {
-        "description": "Retrieve links to the APKs for the current server version.",
-        "operationId": "getApkLinks",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerApkLinksDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Get APK links",
-        "tags": [
-          "Server"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          }
-        ],
-        "x-immich-permission": "server.apkLinks",
-        "x-immich-state": "Stable"
-      }
-    },
     "/server/config": {
       "get": {
         "deprecated": true,
@@ -15321,56 +15271,6 @@
             "version": "v2"
           }
         ],
-        "x-immich-state": "Stable"
-      }
-    },
-    "/server/version-check": {
-      "get": {
-        "description": "Retrieve information about the last time the version check ran.",
-        "operationId": "getVersionCheck",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionCheckStateResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Get version check status",
-        "tags": [
-          "Server"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          }
-        ],
-        "x-immich-permission": "server.versionCheck",
         "x-immich-state": "Stable"
       }
     },
@@ -17370,57 +17270,6 @@
           }
         ],
         "summary": "Retrieve reverse geocoding state",
-        "tags": [
-          "System metadata"
-        ],
-        "x-immich-admin-only": true,
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          }
-        ],
-        "x-immich-permission": "systemMetadata.read",
-        "x-immich-state": "Stable"
-      }
-    },
-    "/system-metadata/version-check-state": {
-      "get": {
-        "description": "Retrieve the current state of the version check process.",
-        "operationId": "getVersionCheckState",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionCheckStateResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Retrieve version check state",
         "tags": [
           "System metadata"
         ],
@@ -21472,9 +21321,6 @@
           "metadata": {
             "$ref": "#/components/schemas/AdminConfigMetadataDto"
           },
-          "newVersionCheck": {
-            "$ref": "#/components/schemas/AdminConfigNewVersionCheckDto"
-          },
           "nightlyTasks": {
             "$ref": "#/components/schemas/AdminConfigNightlyTasksDto"
           },
@@ -21526,7 +21372,6 @@
           "machineLearning",
           "map",
           "metadata",
-          "newVersionCheck",
           "nightlyTasks",
           "notifications",
           "oauth",
@@ -22232,22 +22077,6 @@
         },
         "required": [
           "faces"
-        ],
-        "type": "object"
-      },
-      "AdminConfigNewVersionCheckDto": {
-        "properties": {
-          "channel": {
-            "$ref": "#/components/schemas/ReleaseChannel"
-          },
-          "enabled": {
-            "description": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "channel",
-          "enabled"
         ],
         "type": "object"
       },
@@ -26278,7 +26107,6 @@
           "StorageTemplateMigration",
           "StorageTemplateMigrationSingle",
           "TagCleanup",
-          "VersionCheck",
           "OcrQueueAll",
           "Ocr",
           "CaptionQueueAll",
@@ -29019,10 +28847,8 @@
           "plugin.update",
           "plugin.delete",
           "server.about",
-          "server.apkLinks",
           "server.storage",
           "server.statistics",
-          "server.versionCheck",
           "serverLicense.read",
           "serverLicense.update",
           "serverLicense.delete",
@@ -31090,63 +30916,6 @@
         },
         "type": "object"
       },
-      "ReleaseChannel": {
-        "description": "Release channel",
-        "enum": [
-          "stable",
-          "releaseCandidate"
-        ],
-        "type": "string"
-      },
-      "ReleaseEventV1": {
-        "properties": {
-          "checkedAt": {
-            "description": "When the server last checked for a latest version. As an ISO timestamp",
-            "type": "string"
-          },
-          "isAvailable": {
-            "description": "Whether a new version is available",
-            "type": "boolean"
-          },
-          "releaseVersion": {
-            "$ref": "#/components/schemas/ServerVersionResponseDto"
-          },
-          "serverVersion": {
-            "$ref": "#/components/schemas/ServerVersionResponseDto"
-          },
-          "type": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseType"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Release type"
-          }
-        },
-        "required": [
-          "checkedAt",
-          "isAvailable",
-          "releaseVersion",
-          "serverVersion",
-          "type"
-        ],
-        "type": "object"
-      },
-      "ReleaseType": {
-        "enum": [
-          "major",
-          "premajor",
-          "minor",
-          "preminor",
-          "patch",
-          "prepatch",
-          "prerelease"
-        ],
-        "type": "string"
-      },
       "ReverseGeocodingStateResponseDto": {
         "properties": {
           "lastImportFileName": {
@@ -32502,43 +32271,11 @@
           "version": {
             "description": "Server version",
             "type": "string"
-          },
-          "versionUrl": {
-            "description": "URL to version information",
-            "type": "string"
           }
         },
         "required": [
           "licensed",
-          "version",
-          "versionUrl"
-        ],
-        "type": "object"
-      },
-      "ServerApkLinksDto": {
-        "properties": {
-          "arm64v8a": {
-            "description": "APK download link for ARM64 v8a architecture",
-            "type": "string"
-          },
-          "armeabiv7a": {
-            "description": "APK download link for ARM EABI v7a architecture",
-            "type": "string"
-          },
-          "universal": {
-            "description": "APK download link for universal architecture",
-            "type": "string"
-          },
-          "x86_64": {
-            "description": "APK download link for x86_64 architecture",
-            "type": "string"
-          }
-        },
-        "required": [
-          "arm64v8a",
-          "armeabiv7a",
-          "universal",
-          "x86_64"
+          "version"
         ],
         "type": "object"
       },
@@ -39456,29 +39193,6 @@
           "code",
           "message",
           "path"
-        ],
-        "type": "object"
-      },
-      "VersionCheckStateResponseDto": {
-        "properties": {
-          "checkedAt": {
-            "description": "Last check timestamp",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "releaseVersion": {
-            "description": "Release version",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "checkedAt",
-          "releaseVersion"
         ],
         "type": "object"
       },

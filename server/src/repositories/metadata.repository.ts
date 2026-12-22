@@ -39,7 +39,7 @@ interface ImmichTagOverrides {
   Description?: StringOrNumber;
   ImageDescription?: StringOrNumber;
 
-  // Apparently LensModel can also be a float: https://github.com/immich-app/immich/issues/30492
+  // Apparently LensModel can also be a float
   LensModel?: StringOrNumber;
 
   // Extended properties for image regions, such as faces

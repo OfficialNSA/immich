@@ -5,7 +5,7 @@
   import { getMaintenanceStatusQuery, setMaintenanceModeMutation } from '#lib/queries/maintenance.query.ts';
   import { ViewStatusModal, YuccaContext } from '@futo-org/backups-orchestrator-ui';
   import { MaintenanceAction } from '@immich/sdk';
-  import { Button, Heading, Link, ProgressBar, Scrollable, Text } from '@immich/ui';
+  import { Button, Heading, ProgressBar, Scrollable, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
   import MaintenanceRestoreFlow from './MaintenanceRestoreFlow.svelte';
@@ -93,9 +93,7 @@
           <FormatMessage key="maintenance_description">
             {#snippet children({ tag, message })}
               {#if tag === 'link'}
-                <Link href="https://docs.immich.app/administration/maintenance-mode">
-                  {message}
-                </Link>
+                {message}
               {/if}
             {/snippet}
           </FormatMessage>

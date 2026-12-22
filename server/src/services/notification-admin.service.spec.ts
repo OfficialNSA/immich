@@ -62,7 +62,7 @@ describe(NotificationAdminService.name, () => {
       await expect(sut.sendTestEmail('', smtpTransport.notifications.smtp)).resolves.not.toThrow();
       expect(mocks.email.renderEmail).toHaveBeenCalledWith({
         template: EmailTemplate.TEST_EMAIL,
-        data: { baseUrl: 'https://my.immich.app', displayName: userStub.admin.name },
+        data: { baseUrl: 'http://localhost:2283', displayName: userStub.admin.name },
       });
       expect(mocks.email.sendEmail).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -103,7 +103,7 @@ describe(NotificationAdminService.name, () => {
       ).resolves.not.toThrow();
       expect(mocks.email.renderEmail).toHaveBeenCalledWith({
         template: EmailTemplate.TEST_EMAIL,
-        data: { baseUrl: 'https://my.immich.app', displayName: userStub.admin.name },
+        data: { baseUrl: 'http://localhost:2283', displayName: userStub.admin.name },
       });
       expect(mocks.email.sendEmail).toHaveBeenCalledWith(
         expect.objectContaining({

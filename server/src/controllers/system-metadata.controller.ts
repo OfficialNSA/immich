@@ -1,11 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
-import {
-  AdminOnboardingUpdateDto,
-  ReverseGeocodingStateResponseDto,
-  VersionCheckStateResponseDto,
-} from 'src/dtos/system-metadata.dto.js';
+import { AdminOnboardingUpdateDto, ReverseGeocodingStateResponseDto } from 'src/dtos/system-metadata.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Authenticated } from 'src/middleware/auth.guard.js';
 import { SystemMetadataService } from 'src/services/system-metadata.service.js';
@@ -47,16 +43,5 @@ export class SystemMetadataController {
   })
   getReverseGeocodingState(): Promise<ReverseGeocodingStateResponseDto> {
     return this.service.getReverseGeocodingState();
-  }
-
-  @Get('version-check-state')
-  @Authenticated({ permission: Permission.SystemMetadataRead, admin: true })
-  @Endpoint({
-    summary: 'Retrieve version check state',
-    description: 'Retrieve the current state of the version check process.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
-  })
-  getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
-    return this.service.getVersionCheckState();
   }
 }

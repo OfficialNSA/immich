@@ -42,15 +42,5 @@
         {/each}
       </div>
     </div>
-
-    <div class="mt-4 text-sm/relaxed text-gray-600 dark:text-gray-400">
-      <p>
-        <FormatMessage key="admin.backup_onboarding_footer">
-          {#snippet children({ message })}
-            <Link href="https://docs.immich.app/administration/backup-and-restore/">{message}</Link>
-          {/snippet}
-        </FormatMessage>
-      </p>
-    </div>
   </Stack>
 </div>

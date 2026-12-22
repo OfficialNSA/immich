@@ -4,13 +4,11 @@ import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
   createProfileImage,
   deleteProfileImage,
-  deleteUserLicense,
   getMyCalendarHeatmap,
   getMyPreferences,
   getMyUser,
   getUser,
   searchUsers,
-  setUserLicense,
   setUserOnboarding,
   updateMyPreferences,
   updateMyUser,
@@ -76,18 +74,6 @@ export const deleteProfileImageMutation = () =>
   asMutation(deleteProfileImage, {
     onSuccess: () => updateMyUserCache({ profileImagePath: '' }),
     meta: { error: { toast: 'errors.unable_to_save_profile' } },
-  });
-
-export const setUserLicenseMutation = (meta?: MutationMeta) =>
-  asMutation(setUserLicense, {
-    onSuccess: (license) => updateMyUserCache({ license }),
-    meta: meta ?? { error: { toast: 'purchase_failed_activation' } },
-  });
-
-export const deleteUserLicenseMutation = () =>
-  asMutation(deleteUserLicense, {
-    onSuccess: () => updateMyUserCache({ license: null }),
-    meta: { error: { toast: 'errors.failed_to_remove_product_key' } },
   });
 
 export const setUserOnboardingMutation = () => asMutation(setUserOnboarding);

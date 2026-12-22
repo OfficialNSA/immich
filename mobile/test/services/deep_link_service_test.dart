@@ -1,7 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
@@ -30,7 +29,6 @@ class MockWidgetRef extends Mock implements WidgetRef {}
 class MockAssetViewerStateNotifier extends Mock implements AssetViewerStateNotifier {}
 
 const _assetId = 'aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb';
-const _albumId = 'cccccccc-4444-5555-6666-dddddddddddd';
 const _memoryId = 'mmmmmmmm-7777-8888-9999-yyyyyyyyyyyy';
 const _userId = 'user-1';
 
@@ -43,21 +41,6 @@ final _asset = RemoteAsset(
   createdAt: DateTime(2026, 6, 12),
   updatedAt: DateTime(2026, 6, 12),
   isEdited: false,
-);
-
-final _album = RemoteAlbum(
-  id: _albumId,
-  name: 'Shared Album',
-  ownerId: _userId,
-  description: '',
-  createdAt: DateTime(2026, 6, 12),
-  updatedAt: DateTime(2026, 6, 12),
-  isActivityEnabled: true,
-  isPinned: false,
-  isShared: true,
-  order: AlbumAssetOrder.asc,
-  assetCount: 1,
-  ownerName: 'Owner',
 );
 
 final _memory = Memory(
@@ -120,36 +103,16 @@ void main() {
     });
   });
 
-  PlatformDeepLink link(String path) {
+  PlatformDeepLink assetLink(String assetId) {
     final deepLink = MockPlatformDeepLink();
-    when(() => deepLink.uri).thenReturn(Uri.parse('https://my.immich.app$path'));
+    when(() => deepLink.uri).thenReturn(Uri.parse('immich://asset?id=$assetId'));
     return deepLink;
   }
 
-  test('album photo link carries the album into the viewer route', () async {
-    when(() => assetService.getRemoteAsset(_assetId)).thenAnswer((_) async => _asset);
-    when(() => remoteAlbumService.get(_albumId)).thenAnswer((_) async => _album);
-
-    final route = await sut.handleMyImmichApp(link('/albums/$_albumId/photos/$_assetId'), ref);
-
-    expect(route, isA<AssetViewerRoute>());
-    expect((route!.args! as AssetViewerRouteArgs).currentAlbum, _album);
-  });
-
-  test('still opens the viewer when the album cannot be resolved', () async {
-    when(() => assetService.getRemoteAsset(_assetId)).thenAnswer((_) async => _asset);
-    when(() => remoteAlbumService.get(_albumId)).thenAnswer((_) async => null);
-
-    final route = await sut.handleMyImmichApp(link('/albums/$_albumId/photos/$_assetId'), ref);
-
-    expect(route, isA<AssetViewerRoute>());
-    expect((route!.args! as AssetViewerRouteArgs).currentAlbum, isNull);
-  });
-
-  test('plain photo link has no album', () async {
+  test('asset scheme link opens the viewer without an album', () async {
     when(() => assetService.getRemoteAsset(_assetId)).thenAnswer((_) async => _asset);
 
-    final route = await sut.handleMyImmichApp(link('/photos/$_assetId'), ref);
+    final route = await sut.handleScheme(assetLink(_assetId), ref);
 
     expect(route, isA<AssetViewerRoute>());
     expect((route!.args! as AssetViewerRouteArgs).currentAlbum, isNull);
@@ -187,7 +150,7 @@ void main() {
       () => assetService.getRemoteAsset(_assetId),
     ).thenAnswer((_) async => _asset.copyWith(visibility: AssetVisibility.locked));
 
-    final route = await sut.handleMyImmichApp(link('/photos/$_assetId'), ref);
+    final route = await sut.handleScheme(assetLink(_assetId), ref);
 
     expect(route, isNull);
   });
@@ -197,7 +160,7 @@ void main() {
       () => assetService.getRemoteAsset(_assetId),
     ).thenAnswer((_) async => _asset.copyWith(deletedAt: DateTime(2026, 6, 13)));
 
-    final route = await sut.handleMyImmichApp(link('/photos/$_assetId'), ref);
+    final route = await sut.handleScheme(assetLink(_assetId), ref);
 
     expect(route, isA<AssetViewerRoute>());
     expect((route!.args! as AssetViewerRouteArgs).timelineService.origin, TimelineOrigin.trash);

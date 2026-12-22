@@ -52,9 +52,14 @@ jobs:
           push: true
           build-args: |
             BUILD_ID=${{ github.run_id }}
+            BUILD_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             BUILD_IMAGE=latest
+            BUILD_IMAGE_URL=${{ github.server_url }}/${{ github.repository }}/pkgs/container/immich-server
+            BUILD_REPOSITORY=${{ github.repository }}
+            BUILD_REPOSITORY_URL=${{ github.server_url }}/${{ github.repository }}
             BUILD_SOURCE_REF=${{ github.ref_name }}
             BUILD_SOURCE_COMMIT=${{ github.sha }}
+            BUILD_SOURCE_URL=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
           tags: |

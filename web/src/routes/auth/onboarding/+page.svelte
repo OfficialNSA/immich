@@ -8,7 +8,6 @@
   import { OnboardingRole } from '#lib/types.ts';
   import {
     mdiCalendarMonthOutline,
-    mdiCellphoneArrowDownVariant,
     mdiCloudCheckOutline,
     mdiFolderMultipleImage,
     mdiHarddisk,
@@ -24,7 +23,6 @@
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
-  import OnboardingMobileApp from './OnboardingMobileApp.svelte';
   import OnboardingServerPrivacy from './OnboardingServerPrivacy.svelte';
   import OnboardingSources from './OnboardingSources.svelte';
   import OnboardingStorageTemplate from './OnboardingStorageTemplate.svelte';
@@ -42,7 +40,6 @@
       | typeof OnboardingStorageTemplate
       | typeof OnboardingServerPrivacy
       | typeof OnboardingUserPrivacy
-      | typeof OnboardingMobileApp
       | typeof OnboardingLanguage
       | typeof OnboardingSources
       | typeof OnboardingCalendars;
@@ -108,13 +105,6 @@
       role: OnboardingRole.SERVER,
       title: $t('admin.backup_onboarding_title'),
       icon: mdiCloudCheckOutline,
-    },
-    {
-      name: 'mobile_app',
-      component: OnboardingMobileApp,
-      role: OnboardingRole.USER,
-      title: $t('mobile_app'),
-      icon: mdiCellphoneArrowDownVariant,
     },
   ]);
 

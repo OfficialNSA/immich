@@ -53,9 +53,14 @@ jobs:
           build-args: |
             DEVICE=cuda
             BUILD_ID=${{ github.run_id }}
+            BUILD_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             BUILD_IMAGE=latest-cuda
+            BUILD_IMAGE_URL=${{ github.server_url }}/${{ github.repository }}/pkgs/container/immich-machine-learning
+            BUILD_REPOSITORY=${{ github.repository }}
+            BUILD_REPOSITORY_URL=${{ github.server_url }}/${{ github.repository }}
             BUILD_SOURCE_REF=${{ github.ref_name }}
             BUILD_SOURCE_COMMIT=${{ github.sha }}
+            BUILD_SOURCE_URL=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
           tags: |
             ${{ steps.image-name.outputs.image }}:latest-cuda
             ${{ steps.image-name.outputs.image }}:${{ github.sha }}-cuda

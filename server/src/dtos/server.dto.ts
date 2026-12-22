@@ -37,25 +37,12 @@ const UsageByUserSchema = z
   })
   .meta({ id: 'UsageByUserDto' });
 
-export enum ReleaseType {
-  Major = 'major',
-  Premajor = 'premajor',
-  Minor = 'minor',
-  Preminor = 'preminor',
-  Patch = 'patch',
-  Prepatch = 'prepatch',
-  Prerelease = 'prerelease',
-}
-
-const ReleaseTypeSchema = z.enum(ReleaseType).meta({ id: 'ReleaseType' }).describe('Release type');
-
 export class ServerPingResponse extends createZodDto({
   res: z.string().meta({ example: 'pong' }),
 }) {}
 
 export class ServerAboutResponseDto extends createZodDto({
   version: z.string().describe('Server version'),
-  versionUrl: z.string().describe('URL to version information'),
   repository: z.string().optional().describe('Repository name'),
   repositoryUrl: z.string().optional().describe('Repository URL'),
   sourceRef: z.string().optional().describe('Source reference (branch/tag)'),
@@ -75,13 +62,6 @@ export class ServerAboutResponseDto extends createZodDto({
   thirdPartyBugFeatureUrl: z.string().optional().describe('Third-party bug/feature URL'),
   thirdPartyDocumentationUrl: z.string().optional().describe('Third-party documentation URL'),
   thirdPartySupportUrl: z.string().optional().describe('Third-party support URL'),
-}) {}
-
-export class ServerApkLinksDto extends createZodDto({
-  arm64v8a: z.string().describe('APK download link for ARM64 v8a architecture'),
-  armeabiv7a: z.string().describe('APK download link for ARM EABI v7a architecture'),
-  universal: z.string().describe('APK download link for universal architecture'),
-  x86_64: z.string().describe('APK download link for x86_64 architecture'),
 }) {}
 
 export class ServerStorageResponseDto extends createZodDto({
@@ -164,15 +144,6 @@ export class ServerFeaturesDto extends createZodDto({
   email: z.boolean().describe('Whether email notifications are enabled'),
   ocr: z.boolean().describe('Whether OCR is enabled'),
   realtimeTranscoding: z.boolean().describe('Whether real-time transcoding is enabled'),
-}) {}
-
-@ExtraModel()
-export class ReleaseEventV1 extends createZodDto({
-  isAvailable: z.boolean().describe('Whether a new version is available'),
-  checkedAt: z.string().describe('When the server last checked for a latest version. As an ISO timestamp'),
-  serverVersion: ServerVersionResponseSchema,
-  releaseVersion: ServerVersionResponseSchema,
-  type: ReleaseTypeSchema.nullable(),
 }) {}
 
 @ExtraModel()

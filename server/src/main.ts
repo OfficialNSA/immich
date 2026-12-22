@@ -172,9 +172,7 @@ async function main() {
   }
 
   if (immichApp === 'immich' || immichApp === 'microservices') {
-    console.error(
-      `Using "start.sh ${immichApp}" has been deprecated. See https://github.com/immich-app/immich/releases/tag/v1.118.0 for more information.`,
-    );
+    console.error(`Using "start.sh ${immichApp}" has been deprecated. Run "start.sh" without arguments instead.`);
     process.exit(1);
   }
 

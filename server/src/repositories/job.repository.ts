@@ -350,9 +350,6 @@ export class JobRepository {
       case JobName.FacialRecognitionQueueAll: {
         return { deduplication: { id: JobName.FacialRecognitionQueueAll } };
       }
-      case JobName.VersionCheck: {
-        return { deduplication: { id: JobName.VersionCheck } };
-      }
       case JobName.DatabaseBackup: {
         return { deduplication: { id: JobName.DatabaseBackup } };
       }

@@ -24,9 +24,6 @@ export const createApp = () => {
   const sidebar = page.getByTestId('sidebar-parent');
   const dialog = page.getByRole('dialog');
   const accountButton = page.getByRole('button').and(page.getByTitle(/\(.+@.+\)$/));
-  const purchasePanel = dialog.filter({
-    has: page.getByRole('heading', { name: 'purchase_panel_title', exact: true }),
-  });
   const searchFilters = page.getByRole('listbox').first();
   const tagsSection = () => page.getByTestId('search-tags-section');
 
@@ -34,12 +31,6 @@ export const createApp = () => {
     sidebar: {
       root: sidebar,
       links: sidebar.getByRole('link'),
-      purchaseInfo: {
-        buyButton: sidebar.getByRole('button', { name: 'purchase_button_buy_immich' }),
-        panel: purchasePanel,
-        neverShowAgainButton: purchasePanel.getByRole('button', { name: 'purchase_button_never_show_again' }),
-        remindMeButton: purchasePanel.getByRole('button', { name: 'purchase_button_reminder' }),
-      },
     },
     navbar: {
       avatar: accountButton,
@@ -275,10 +266,6 @@ export const createApp = () => {
       permanentlyDeleteButton: button('permanently_delete'),
       emptyPlaceholder: page.getByText('trash_no_results_message', { exact: true }),
     },
-    purchase: {
-      activatedTitle: page.getByText('purchase_activated_title', { exact: true }),
-      failedAlert: page.getByText('purchase_failed_activation', { exact: true }),
-    },
     maintenanceMode: {
       title: page.getByRole('heading', { name: 'maintenance_title', exact: true }),
       loggedInAs: page.getByText('maintenance_logged_in_as', { exact: true }),
@@ -313,13 +300,6 @@ export const createApp = () => {
       numberInput: main.getByRole('spinbutton'),
       saveButton: button('save'),
       usageCell: (view: string, column: number) => tableRow(view).getByRole('cell').nth(column),
-      purchase: {
-        productKeyInput: main.getByPlaceholder(/^IMCL-/),
-        removeKeyButton: button('purchase_button_remove_key'),
-        removeButton: page.getByRole('dialog').getByRole('button', { name: 'remove', exact: true }),
-        activatedTime: main.getByText('purchase_activated_time', { exact: true }),
-        serverActivated: main.getByText('purchase_settings_server_activated', { exact: true }),
-      },
       partners: {
         addButton: button('add_partner'),
         removeButton: button('stop_sharing_photos_with_user'),

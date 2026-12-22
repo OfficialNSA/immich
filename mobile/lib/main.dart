@@ -200,8 +200,6 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
     PageRouteInfo? route;
     if (deepLink.uri.scheme == "immich") {
       route = await deepLinkHandler.handleScheme(deepLink, ref);
-    } else if (deepLink.uri.host == "my.immich.app") {
-      route = await deepLinkHandler.handleMyImmichApp(deepLink, ref);
     } else {
       return DeepLink.path(deepLink.path);
     }

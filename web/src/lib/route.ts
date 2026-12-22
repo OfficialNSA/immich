@@ -49,9 +49,6 @@ export const Route = {
   viewAlbumAsset: ({ albumId, assetId }: { albumId: string; assetId: string }) =>
     `/albums/${albumId}/photos/${assetId}`,
 
-  // buy
-  buy: () => '/buy',
-
   // main albums
   mainAlbums: () => '/main-albums',
   review: (params?: { view?: 'folders'; path?: string }) => '/review' + asQueryString(params),
@@ -168,10 +165,6 @@ export const Route = {
 
     return resolved;
   },
-};
-
-export const ExternalRoute = {
-  docs: () => 'https://docs.immich.app/overview/quick-start',
 };
 
 export const ApiRoute = {

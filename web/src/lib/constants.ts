@@ -62,7 +62,6 @@ export enum OpenQueryParam {
   JOB = 'job',
   STORAGE_TEMPLATE = 'storage-template',
   NOTIFICATIONS = 'notifications',
-  PURCHASE_SETTINGS = 'user-purchase-settings',
   SHARING = 'sharing',
 }
 

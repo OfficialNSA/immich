@@ -188,7 +188,6 @@ export class MockData {
 
   private preferences = factory.preferences();
   private serverLicense: LicenseResponseDto | null = null;
-  private readonly activationKeys = new Map<string, string>();
   private authStatus = factory.authStatus();
   private integrityReport = payload.integrityReport();
   private maintenanceStatus: MaintenanceStatusResponseDto = { action: MaintenanceAction.Start, active: true };
@@ -325,15 +324,6 @@ export class MockData {
       avatarColor: avatarColor ?? this.user.avatarColor,
     });
     return this.user;
-  }
-
-  addActivationKey(licenseKey: string, activationKey: string) {
-    this.activationKeys.set(licenseKey, activationKey);
-    return this;
-  }
-
-  getActivationKey(licenseKey: string) {
-    return this.activationKeys.get(licenseKey);
   }
 
   getServerLicense() {

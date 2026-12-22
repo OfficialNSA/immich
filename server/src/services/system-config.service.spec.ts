@@ -12,7 +12,6 @@ import {
   LogLevel,
   OAuthTokenEndpointAuthMethod,
   QueueName,
-  ReleaseChannel,
   SystemMetadataKey,
   ToneMapping,
   TranscodeHardwareAcceleration,
@@ -233,10 +232,6 @@ const updatedConfig = Object.freeze<SystemConfig>({
     fullsize: { enabled: false, format: ImageFormat.Jpeg, quality: 80, progressive: false, effort: ImageEffort.Medium },
     colorspace: Colorspace.P3,
     extractEmbedded: false,
-  },
-  newVersionCheck: {
-    enabled: true,
-    channel: ReleaseChannel.Stable,
   },
   trash: {
     enabled: true,
