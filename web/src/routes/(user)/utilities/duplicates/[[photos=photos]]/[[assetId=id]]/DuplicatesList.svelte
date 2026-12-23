@@ -1,156 +1,76 @@
 <script lang="ts">
-  import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { getAssetResolution, getFileSize } from '#lib/utils/asset-utils.ts';
-  import { getAltText } from '#lib/utils/thumbnail-util.ts';
-  import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
-  import { Button, Checkbox, Icon, IconButton, Text } from '@immich/ui';
+  import AssetSummary from '#lib/components/assets/AssetSummary.svelte';
+  import LoadMoreTrigger from '#lib/elements/LoadMoreTrigger.svelte';
+  import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
+  import type { DuplicateResponseDto } from '@immich/sdk';
+  import { Button, Checkbox, Icon, Text } from '@immich/ui';
   import { mdiCheck, mdiCheckOutline, mdiImageMultipleOutline, mdiMagnifyPlus, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import type { Attachment } from 'svelte/attachments';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-
-  interface DuplicateStackGroup {
-    duplicateId: string;
-    assetIds: string[];
-  }
+  import type { DuplicateReview } from './duplicate-review.svelte.ts';
 
   interface Props {
-    duplicates: DuplicateResponseDto[];
-    onResolve: (groups: DuplicateResolveGroupDto[]) => Promise<string[]>;
-    onKeep: (duplicateIds: string[]) => Promise<string[]>;
-    onStack: (groups: DuplicateStackGroup[]) => Promise<string[]>;
-    onOpen: (index: number) => void;
+    review: DuplicateReview;
+    onResolveSelected: () => void;
+    onKeepSelected: () => void;
+    onStackSelected: () => void;
+    onResolve: (group: DuplicateResponseDto) => void;
+    onKeep: (group: DuplicateResponseDto) => void;
+    onStack: (group: DuplicateResponseDto) => void;
+    onOpen: (group: DuplicateResponseDto) => void;
   }
 
-  let { duplicates, onResolve, onKeep, onStack, onOpen }: Props = $props();
+  let { review, onResolveSelected, onKeepSelected, onStackSelected, onResolve, onKeep, onStack, onOpen }: Props =
+    $props();
 
   const PageSize = 50;
 
-  const selectedIds = new SvelteSet<string>();
-  const keepOverrides = new SvelteMap<string, string[]>();
   let visibleCount = $state(PageSize);
-  let lastToggledIndex = $state<number>();
-  let isShiftPressed = false;
-  let isBusy = $state(false);
+  let hoveredId = $state<string>();
+  let listElement = $state<HTMLElement>();
+  let reservedHeight = $state(0);
 
-  const selectedGroups = $derived(duplicates.filter(({ duplicateId }) => selectedIds.has(duplicateId)));
-  const isAllSelected = $derived(duplicates.length > 0 && selectedGroups.length === duplicates.length);
-  const visibleGroups = $derived(duplicates.slice(0, visibleCount));
-
-  const getKeepIds = (group: DuplicateResponseDto) =>
-    keepOverrides.get(group.duplicateId) ??
-    (group.suggestedKeepAssetIds.length > 0
-      ? group.suggestedKeepAssetIds
-      : group.assets.slice(0, 1).map(({ id }) => id));
-
-  const toResolveGroup = (group: DuplicateResponseDto): DuplicateResolveGroupDto => {
-    const keepAssetIds = getKeepIds(group);
-    return {
-      duplicateId: group.duplicateId,
-      keepAssetIds,
-      trashAssetIds: group.assets.map(({ id }) => id).filter((id) => !keepAssetIds.includes(id)),
-    };
-  };
-
-  const toStackGroup = (group: DuplicateResponseDto): DuplicateStackGroup => {
-    const keepIds = getKeepIds(group);
-    const assetIds = group.assets.map(({ id }) => id);
-    return {
-      duplicateId: group.duplicateId,
-      assetIds: [...assetIds.filter((id) => keepIds.includes(id)), ...assetIds.filter((id) => !keepIds.includes(id))],
-    };
-  };
-
+  const visibleGroups = $derived(review.groups.slice(0, visibleCount));
+  const selectedCount = $derived(review.selectedGroups.length);
+  const isAllSelected = $derived(selectedCount > 0 && selectedCount === review.groups.length);
   const selectedTrashCount = $derived(
-    selectedGroups.reduce((sum, group) => sum + toResolveGroup(group).trashAssetIds.length, 0),
+    review.selectedGroups.reduce((sum, group) => sum + review.toResolveGroup(group).trashAssetIds.length, 0),
+  );
+  const rangePreviewIds = $derived(
+    new Set(keyboardManager.shift && hoveredId !== undefined ? review.getRange(hoveredId) : []),
   );
 
-  const toggleKeep = (group: DuplicateResponseDto, assetId: string) => {
-    const keepIds = getKeepIds(group);
-    keepOverrides.set(
-      group.duplicateId,
-      keepIds.includes(assetId) ? keepIds.filter((id) => id !== assetId) : [...keepIds, assetId],
-    );
-  };
+  const isInside = (event: MouseEvent, selector: string) =>
+    event.target instanceof Element && event.target.closest(selector) !== null;
 
-  const setSelected = (duplicateId: string, isSelected: boolean) => {
-    if (isSelected) {
-      selectedIds.add(duplicateId);
-    } else {
-      selectedIds.delete(duplicateId);
-    }
-  };
-
-  const handleSelect = (index: number, isSelected: boolean) => {
-    if (isShiftPressed && lastToggledIndex !== undefined) {
-      const [start, end] = [Math.min(lastToggledIndex, index), Math.max(lastToggledIndex, index)];
-      for (const { duplicateId } of duplicates.slice(start, end + 1)) {
-        setSelected(duplicateId, isSelected);
-      }
-    } else {
-      setSelected(duplicates[index].duplicateId, isSelected);
-    }
-    lastToggledIndex = index;
-  };
-
-  const handleSelectAll = (isSelected: boolean) => {
-    selectedIds.clear();
-    if (isSelected) {
-      for (const { duplicateId } of duplicates) {
-        selectedIds.add(duplicateId);
-      }
-    }
-    lastToggledIndex = undefined;
-  };
-
-  const forgetProcessed = (processedIds: string[]) => {
-    for (const id of processedIds) {
-      selectedIds.delete(id);
-      keepOverrides.delete(id);
-    }
-    lastToggledIndex = undefined;
-  };
-
-  const runBulkAction = async (action: () => Promise<string[]>) => {
-    isBusy = true;
-    try {
-      forgetProcessed(await action());
-    } finally {
-      isBusy = false;
-    }
-  };
-
-  const handleResolveSelected = () =>
-    runBulkAction(() => onResolve(selectedGroups.map((group) => toResolveGroup(group))));
-  const handleKeepSelected = () => runBulkAction(() => onKeep(selectedGroups.map(({ duplicateId }) => duplicateId)));
-
-  const handleStackSelected = () => runBulkAction(() => onStack(selectedGroups.map((group) => toStackGroup(group))));
-
-  const rememberShiftKey = (event: MouseEvent) => {
-    isShiftPressed = event.shiftKey;
-  };
-
-  const handleRowClick = (event: MouseEvent, index: number) => {
-    if (event.target instanceof Element && event.target.closest('button')) {
+  const handleModifierClick = (event: MouseEvent, { duplicateId }: DuplicateResponseDto) => {
+    const isRange = event.shiftKey;
+    const isSingle = event.ctrlKey || event.metaKey;
+    if ((!isRange && !isSingle) || isInside(event, '[data-group-actions]')) {
       return;
     }
-    rememberShiftKey(event);
-    handleSelect(index, !selectedIds.has(duplicates[index].duplicateId));
+
+    event.stopPropagation();
+    event.preventDefault();
+    if (isRange) {
+      review.toggleRange(duplicateId);
+    } else {
+      review.toggleSelected(duplicateId);
+    }
   };
 
-  const loadMoreWhenVisible: Attachment<HTMLElement> = (element) => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        visibleCount += PageSize;
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
+  const handleRowClick = (event: MouseEvent, { duplicateId }: DuplicateResponseDto) => {
+    if (!isInside(event, 'button, [data-group-actions]')) {
+      review.toggleSelected(duplicateId);
+    }
+  };
+
+  const keepRowsUnderPointer = (action: () => void) => {
+    reservedHeight = listElement?.offsetHeight ?? 0;
+    action();
   };
 </script>
 
-<div class="mx-auto mb-16 max-w-6xl">
+<div class="mx-auto mb-16 max-w-6xl [overflow-anchor:none]">
   <div
     class="sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-light px-4 py-3 shadow-sm"
   >
@@ -159,14 +79,12 @@
         id="duplicates-select-all"
         size="small"
         checked={isAllSelected}
-        indeterminate={selectedGroups.length > 0 && !isAllSelected}
-        onCheckedChange={(checked) => handleSelectAll(checked)}
+        indeterminate={selectedCount > 0 && !isAllSelected}
+        onCheckedChange={(checked) => (checked ? review.selectAll() : review.clearSelection())}
         aria-label={$t('select_all')}
       />
       <label for="duplicates-select-all" class="cursor-pointer text-sm">
-        {selectedGroups.length > 0
-          ? $t('selected_count', { values: { count: selectedGroups.length } })
-          : $t('select_all')}
+        {selectedCount > 0 ? $t('selected_count', { values: { count: selectedCount } }) : $t('select_all')}
       </label>
     </div>
 
@@ -175,8 +93,8 @@
         size="small"
         color="danger"
         leadingIcon={mdiTrashCanOutline}
-        disabled={selectedGroups.length === 0 || isBusy}
-        onclick={handleResolveSelected}
+        disabled={selectedTrashCount === 0}
+        onclick={onResolveSelected}
       >
         {$t('deduplicate_selected', { values: { count: selectedTrashCount } })}
       </Button>
@@ -184,8 +102,8 @@
         size="small"
         color="secondary"
         leadingIcon={mdiCheckOutline}
-        disabled={selectedGroups.length === 0 || isBusy}
-        onclick={handleKeepSelected}
+        disabled={selectedCount === 0}
+        onclick={onKeepSelected}
       >
         {$t('keep_selected')}
       </Button>
@@ -193,8 +111,8 @@
         size="small"
         color="primary"
         leadingIcon={mdiImageMultipleOutline}
-        disabled={selectedGroups.length === 0 || isBusy}
-        onclick={handleStackSelected}
+        disabled={selectedCount === 0}
+        onclick={onStackSelected}
       >
         {$t('stack')}
       </Button>
@@ -203,88 +121,119 @@
 
   <Text size="small" color="muted" class="mb-3">{$t('duplicates_list_description')}</Text>
 
-  <ul class="flex flex-col gap-3">
-    {#each visibleGroups as group, index (group.duplicateId)}
-      {const isSelected = $derived(selectedIds.has(group.duplicateId))}
-      {const keepIds = $derived(getKeepIds(group))}
+  <ul
+    class="flex flex-col gap-3"
+    style:min-height="{reservedHeight}px"
+    bind:this={listElement}
+    onpointerleave={() => {
+      hoveredId = undefined;
+      reservedHeight = 0;
+    }}
+  >
+    {#each visibleGroups as group (group.duplicateId)}
+      {const isSelected = $derived(review.isSelected(group.duplicateId))}
+      {const keepIds = $derived(review.getKeepAssetIds(group))}
+      {const trashCount = $derived(review.toResolveGroup(group).trashAssetIds.length)}
       <li data-testid="duplicate-group">
         <div
           role="presentation"
           class="flex cursor-pointer items-center gap-5 rounded-2xl border px-5 py-4 transition-colors select-none {isSelected
             ? 'border-primary bg-primary/10'
-            : 'hover:bg-subtle'}"
-          onclick={(event) => handleRowClick(event, index)}
+            : rangePreviewIds.has(group.duplicateId)
+              ? 'border-primary/50 bg-primary/5'
+              : 'hover:bg-subtle'}"
+          onclickcapture={(event) => handleModifierClick(event, group)}
+          onclick={(event) => handleRowClick(event, group)}
+          onpointerenter={() => (hoveredId = group.duplicateId)}
         >
-          <div class="shrink-0" onclickcapture={rememberShiftKey}>
-            <Checkbox
-              id="duplicate-group-{group.duplicateId}"
-              size="small"
-              checked={isSelected}
-              onCheckedChange={(checked) => handleSelect(index, checked)}
-              aria-label={$t('select')}
-            />
-          </div>
+          <Checkbox
+            id="duplicate-group-{group.duplicateId}"
+            size="small"
+            class="shrink-0"
+            checked={isSelected}
+            onCheckedChange={() => review.toggleSelected(group.duplicateId)}
+            aria-label={$t('select')}
+          />
 
-          <div class="flex min-w-0 flex-1 gap-4 overflow-x-auto p-1">
+          <div class="flex h-66 min-w-0 flex-1 gap-4 overflow-x-auto overflow-y-hidden p-1">
             {#each group.assets as asset (asset.id)}
               {const isKept = $derived(keepIds.includes(asset.id))}
               <button
                 type="button"
-                class="flex w-44 shrink-0 cursor-pointer flex-col gap-2 rounded-xl text-start"
+                class="flex shrink-0 cursor-pointer flex-col rounded-xl text-start"
                 aria-pressed={isKept}
                 aria-label={$t('keep')}
-                title={asset.originalFileName}
-                onclick={() => toggleKeep(group, asset.id)}
+                title={asset.originalPath}
+                onclick={() => review.toggleKeep(group, asset.id)}
               >
-                <span
-                  class="relative block h-32 w-44 overflow-hidden rounded-xl bg-gray-200 ring-2 transition dark:bg-gray-900 {isKept
-                    ? 'ring-green-500'
-                    : 'opacity-50 ring-red-400'}"
-                >
-                  <img
-                    src={getAssetMediaUrl({ id: asset.id })}
-                    alt={$getAltText(toTimelineAsset(asset))}
-                    loading="lazy"
-                    draggable="false"
-                    class="size-full object-contain"
-                  />
-                  <span
-                    class="absolute inset-e-2 bottom-2 flex size-7 items-center justify-center rounded-full text-black shadow-sm {isKept
-                      ? 'bg-green-400'
-                      : 'bg-red-300'}"
-                    title={isKept ? $t('keep') : $t('to_trash')}
-                  >
-                    <Icon icon={isKept ? mdiCheck : mdiTrashCanOutline} size="18" />
-                  </span>
-                </span>
-                <span class="flex flex-col gap-0.5 px-0.5 text-xs/tight">
-                  <span class="truncate font-medium">{asset.originalFileName}</span>
-                  <span class="truncate text-gray-500 dark:text-gray-400">{getFileSize(asset)}</span>
-                  <span class="truncate text-gray-500 dark:text-gray-400">
-                    {getAssetResolution(asset) || $t('unknown')}
-                  </span>
-                </span>
+                <AssetSummary {asset} imageClass={isKept ? 'ring-2 ring-green-500' : 'opacity-50 ring-2 ring-red-400'}>
+                  {#snippet badge()}
+                    <span
+                      class="absolute inset-e-2 bottom-2 flex size-7 items-center justify-center rounded-full text-black shadow-sm {isKept
+                        ? 'bg-green-400'
+                        : 'bg-red-300'}"
+                      title={isKept ? $t('keep') : $t('to_trash')}
+                    >
+                      <Icon icon={isKept ? mdiCheck : mdiTrashCanOutline} size="18" />
+                    </span>
+                  {/snippet}
+                </AssetSummary>
               </button>
             {/each}
           </div>
 
-          <IconButton
-            shape="round"
-            variant="ghost"
-            color="secondary"
-            icon={mdiMagnifyPlus}
-            title={$t('view')}
-            aria-label={$t('view')}
-            onclick={() => onOpen(index)}
-          />
+          <div class="flex shrink-0 cursor-default flex-col gap-2 md:w-44" data-group-actions>
+            <Button
+              size="small"
+              color="danger"
+              fullWidth
+              leadingIcon={mdiTrashCanOutline}
+              disabled={trashCount === 0}
+              aria-label={$t('trash_count', { values: { count: trashCount } })}
+              onclick={() => keepRowsUnderPointer(() => onResolve(group))}
+            >
+              <span class="hidden md:inline">{$t('trash_count', { values: { count: trashCount } })}</span>
+            </Button>
+            <Button
+              size="small"
+              color="secondary"
+              fullWidth
+              leadingIcon={mdiCheckOutline}
+              aria-label={$t('keep_selected')}
+              onclick={() => keepRowsUnderPointer(() => onKeep(group))}
+            >
+              <span class="hidden md:inline">{$t('keep_selected')}</span>
+            </Button>
+            <Button
+              size="small"
+              color="primary"
+              fullWidth
+              leadingIcon={mdiImageMultipleOutline}
+              aria-label={$t('stack')}
+              onclick={() => keepRowsUnderPointer(() => onStack(group))}
+            >
+              <span class="hidden md:inline">{$t('stack')}</span>
+            </Button>
+            <Button
+              size="small"
+              variant="ghost"
+              color="secondary"
+              fullWidth
+              leadingIcon={mdiMagnifyPlus}
+              aria-label={$t('view')}
+              onclick={() => onOpen(group)}
+            >
+              <span class="hidden md:inline">{$t('view')}</span>
+            </Button>
+          </div>
         </div>
       </li>
     {/each}
   </ul>
 
-  {#if visibleCount < duplicates.length}
+  {#if visibleCount < review.groups.length}
     {#key visibleCount}
-      <div class="h-8" {@attach loadMoreWhenVisible}></div>
+      <LoadMoreTrigger onVisible={() => (visibleCount += PageSize)} />
     {/key}
   {/if}
 </div>

@@ -342,6 +342,7 @@ export const createHandlers = (data: MockData): Handlers => {
       contentType: 'image/svg+xml',
     }),
 
+    searchStacks: () => ({ json: data.stackList() }),
     getStack: ({ params }) => {
       const stack = data.getStack(params.id);
       return stack ? { json: stack } : notFound;

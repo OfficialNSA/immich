@@ -87,7 +87,7 @@ import {
 } from '#lib/queries/server-info.query.ts';
 import { getSessionsQuery } from '#lib/queries/session.query.ts';
 import { getAllSharedLinksQuery, getMySharedLinkQuery, getSharedLinkQuery } from '#lib/queries/shared-link.query.ts';
-import { getStackQuery } from '#lib/queries/stack.query.ts';
+import { getStackQuery, getStacksQuery } from '#lib/queries/stack.query.ts';
 import { getAllTagsQuery, getTagByIdQuery, getTagsForAssetsQuery } from '#lib/queries/tag.query.ts';
 import { getTimeBucketQuery, getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import {
@@ -213,6 +213,7 @@ const queries: Record<string, QueryFactory> = {
   getAllSharedLinksQuery: () => getAllSharedLinksQuery({ albumId: id }),
   getSharedLinkQuery: () => getSharedLinkQuery(id),
   getMySharedLinkQuery: () => getMySharedLinkQuery({ key: 'shared-key' }),
+  getStacksQuery: () => getStacksQuery(),
   getStackQuery: () => getStackQuery(id),
   getAllTagsQuery: () => getAllTagsQuery(),
   getTagByIdQuery: () => getTagByIdQuery(id),

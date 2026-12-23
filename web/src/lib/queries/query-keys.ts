@@ -173,7 +173,8 @@ export const QueryKeys = {
   mySharedLink: (params: Parameters<typeof getMySharedLink>[0]) => [...QueryKeys.sharedLinks(), 'me', params],
 
   // stacks
-  stack: ({ id }: IdParams) => ['stacks', id],
+  stacks: () => ['stacks'],
+  stack: ({ id }: IdParams) => [...QueryKeys.stacks(), id],
 
   // tags
   tags: () => ['tags'],

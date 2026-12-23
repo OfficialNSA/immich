@@ -1,11 +1,18 @@
 <script lang="ts">
   import { Route } from '#lib/route.ts';
   import { Icon, Text } from '@immich/ui';
-  import { mdiContentDuplicate, mdiCrosshairsGps, mdiImageSizeSelectLarge, mdiStateMachine } from '@mdi/js';
+  import {
+    mdiContentDuplicate,
+    mdiCrosshairsGps,
+    mdiImageMultipleOutline,
+    mdiImageSizeSelectLarge,
+    mdiStateMachine,
+  } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   const links = [
     { href: Route.duplicatesUtility(), icon: mdiContentDuplicate, label: $t('review_duplicates') },
+    { href: Route.stacksUtility(), icon: mdiImageMultipleOutline, label: $t('view_stacks') },
     { href: Route.largeFileUtility(), icon: mdiImageSizeSelectLarge, label: $t('review_large_files') },
     { href: Route.geolocationUtility(), icon: mdiCrosshairsGps, label: $t('manage_geolocation') },
     { href: Route.workflows(), icon: mdiStateMachine, label: $t('workflows') },

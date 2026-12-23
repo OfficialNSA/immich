@@ -1,37 +1,34 @@
 <script lang="ts">
-  import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { handlePromiseError } from '#lib/utils.ts';
-  import { getNextAsset, getPreviousAsset } from '#lib/utils/asset-utils.ts';
   import {
     computeDifferingMetadataFields,
     countDifferingMetadataItems,
     type DifferingMetadataFields,
   } from '#lib/utils/duplicate-utils.ts';
   import { navigate } from '#lib/utils/navigation.ts';
-  import { type AssetResponseDto } from '@immich/sdk';
+  import type { AssetResponseDto, DuplicateResponseDto } from '@immich/sdk';
   import { Button, Icon, shortcuts } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
-  import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { SvelteSet } from 'svelte/reactivity';
   import DuplicateAsset from './DuplicateAsset.svelte';
+  import type { DuplicateReview } from './duplicate-review.svelte.ts';
 
   interface Props {
-    assets: AssetResponseDto[];
-    suggestedKeepAssetIds: string[];
+    group: DuplicateResponseDto;
+    review: DuplicateReview;
     showMore: boolean;
-    onResolve: (duplicateAssetIds: string[], trashIds: string[]) => void;
-    onStack: (assets: AssetResponseDto[]) => void;
+    onResolve: () => void;
+    onStack: () => void;
   }
 
-  let { assets, suggestedKeepAssetIds, onResolve, onStack, showMore = $bindable() }: Props = $props();
-  // eslint-disable-next-line svelte/no-unnecessary-state-wrap
-  let selectedAssetIds = $state(new SvelteSet<string>());
-  let trashCount = $derived(assets.length - selectedAssetIds.size);
+  let { group, review, onResolve, onStack, showMore = $bindable() }: Props = $props();
+
+  const assets = $derived(group.assets);
+  const selectedAssetIds = $derived(new Set(review.getKeepAssetIds(group)));
+  const trashCount = $derived(assets.length - selectedAssetIds.size);
 
   const InitialVisibleCount = 5;
 
@@ -39,72 +36,21 @@
   const differingCount = $derived(countDifferingMetadataItems(differingMetadataFields));
   const hasMore = $derived(differingCount > InitialVisibleCount);
 
-  onMount(() => {
-    if (suggestedKeepAssetIds.length > 0) {
-      for (const id of suggestedKeepAssetIds) {
-        selectedAssetIds.add(id);
-      }
-      return;
-    }
+  const onSelectAsset = ({ id }: AssetResponseDto) => review.toggleKeep(group, id);
 
-    if (assets.length > 0) {
-      selectedAssetIds.add(assets[0].id);
-    }
-  });
+  const onSelectNone = () => review.setKeepAssetIds(group, []);
 
-  onDestroy(() => {
-    assetViewerManager.showAssetViewer(false);
-  });
-
-  const onRandom = async () => {
-    if (assets.length === 0) {
-      return;
-    }
-    const index = Math.floor(Math.random() * assets.length);
-    const asset = assets[index];
-    await onViewAsset(asset);
-    return { id: asset.id };
-  };
-
-  const onSelectAsset = (asset: AssetResponseDto) => {
-    if (selectedAssetIds.has(asset.id)) {
-      selectedAssetIds.delete(asset.id);
-    } else {
-      selectedAssetIds.add(asset.id);
-    }
-  };
-
-  const onSelectNone = () => {
-    selectedAssetIds.clear();
-  };
-
-  const onSelectAll = () => {
-    selectedAssetIds = new SvelteSet(assets.map((asset) => asset.id));
-  };
+  const onSelectAll = () =>
+    review.setKeepAssetIds(
+      group,
+      assets.map(({ id }) => id),
+    );
 
   const onViewAsset = async ({ id }: AssetResponseDto) => {
     const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
     assetViewerManager.setAsset(asset);
     await navigate({ targetRoute: 'current', assetId: asset.id });
   };
-
-  const handleResolve = () => {
-    const trashIds = assets.map((asset) => asset.id).filter((id) => !selectedAssetIds.has(id));
-    const duplicateAssetIds = assets.map((asset) => asset.id);
-    onResolve(duplicateAssetIds, trashIds);
-  };
-
-  const handleStack = () => {
-    const selectedAssets = assets.filter(({ id }) => selectedAssetIds.has(id));
-    const unselectedAssets = assets.filter(({ id }) => !selectedAssetIds.has(id));
-    onStack([...selectedAssets, ...unselectedAssets]);
-  };
-
-  const assetCursor = $derived({
-    current: assetViewerManager.asset!,
-    nextAsset: getNextAsset(assets, assetViewerManager.asset),
-    previousAsset: getPreviousAsset(assets, assetViewerManager.asset),
-  });
 </script>
 
 <svelte:window
@@ -115,8 +61,8 @@
       onShortcut: () => onViewAsset(assets[0]),
     },
     { shortcut: { key: 'd' }, onShortcut: onSelectNone },
-    { shortcut: { key: 'c', shift: true }, onShortcut: handleResolve },
-    { shortcut: { key: 's', shift: true }, onShortcut: handleStack },
+    { shortcut: { key: 'c', shift: true }, onShortcut: onResolve },
+    { shortcut: { key: 's', shift: true }, onShortcut: onStack },
   ])}
 />
 
@@ -146,18 +92,12 @@
           leadingIcon={mdiCheck}
           color="success"
           class="flex place-items-center gap-2 rounded-s-full"
-          onclick={handleResolve}
+          onclick={onResolve}
         >
           {$t('keep_all')}
         </Button>
       {:else}
-        <Button
-          size="small"
-          color="danger"
-          leadingIcon={mdiTrashCanOutline}
-          class="rounded-s-full"
-          onclick={handleResolve}
-        >
+        <Button size="small" color="danger" leadingIcon={mdiTrashCanOutline} class="rounded-s-full" onclick={onResolve}>
           {trashCount === assets.length ? $t('trash_all') : $t('trash_count', { values: { count: trashCount } })}
         </Button>
       {/if}
@@ -166,7 +106,7 @@
         color="primary"
         leadingIcon={mdiImageMultipleOutline}
         class="rounded-e-full"
-        onclick={handleStack}
+        onclick={onStack}
         disabled={selectedAssetIds.size !== 1}
       >
         {$t('stack')}
@@ -201,19 +141,3 @@
     </div>
   {/if}
 </div>
-
-{#if assetViewerManager.isViewing}
-  {#await import('#lib/components/asset-viewer/AssetViewer.svelte') then { default: AssetViewer }}
-    <Portal target="body">
-      <AssetViewer
-        cursor={assetCursor}
-        showNavigation={assets.length > 1}
-        {onRandom}
-        onClose={() => {
-          assetViewerManager.showAssetViewer(false);
-          handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
-        }}
-      />
-    </Portal>
-  {/await}
-{/if}

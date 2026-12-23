@@ -4,7 +4,7 @@
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { updateAssetsMutation } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, executeMutation, type ConfirmOptions } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import {
     deleteDuplicatesMutation,
@@ -16,8 +16,17 @@
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import type { AssetResponseDto, DuplicateResolveGroupDto } from '@immich/sdk';
-  import { Button, HStack, IconButton, Text, modalManager, shortcuts, toastManager } from '@immich/ui';
+  import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
+  import {
+    Button,
+    HStack,
+    IconButton,
+    Text,
+    modalManager,
+    shortcuts,
+    toastManager,
+    type ShortcutOptions,
+  } from '@immich/ui';
   import {
     mdiCheckOutline,
     mdiChevronLeft,
@@ -29,19 +38,24 @@
     mdiPageLast,
     mdiTrashCanOutline,
   } from '@mdi/js';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageData } from './$types';
+  import DuplicateAssetViewer from './DuplicateAssetViewer.svelte';
+  import DuplicateDetailModal from './DuplicateDetailModal.svelte';
   import DuplicatesCompareControl from './DuplicatesCompareControl.svelte';
   import DuplicatesList from './DuplicatesList.svelte';
+  import { DuplicateReview, type DuplicateStackGroup } from './duplicate-review.svelte.ts';
 
   const queries = {
     config: createPreloadedQuery(getUserConfigQuery),
     duplicates: createPreloadedQuery(getAssetDuplicatesQuery),
   };
   const config = $derived(queries.config.data);
-  const duplicates = $derived(queries.duplicates.data);
+  const review = new DuplicateReview(() => queries.duplicates.data);
+  const duplicates = $derived(review.groups);
 
   interface Props {
     data: PageData;
@@ -59,7 +73,15 @@
     info?: string;
   }
 
-  const duplicateShortcuts: Shortcuts = {
+  const listShortcuts: Shortcuts = {
+    general: [],
+    actions: [
+      { key: ['Ctrl', 'a'], action: $t('select_all_duplicates') },
+      { key: ['Esc'], action: $t('unselect_all_duplicates') },
+    ],
+  };
+
+  const compareShortcuts: Shortcuts = {
     general: [],
     actions: [
       { key: ['a'], action: $t('select_all_duplicates') },
@@ -84,21 +106,18 @@
     })(),
   );
 
-  const navigateToDuplicatesIndex = async () => goto(getIndexLink(duplicatesIndex));
-
-  let hasDuplicates = $derived(duplicates.length > 0);
+  const hasDuplicates = $derived(duplicates.length > 0);
   const isListView = $derived(page.url.searchParams.get('view') === 'list');
 
-  const withConfirmation = async (callback: () => Promise<void>, prompt?: string, confirmText?: string) => {
-    if (prompt && confirmText) {
-      const isConfirmed = await modalManager.showDialog({ prompt, confirmText });
-      if (!isConfirmed) {
-        return;
-      }
-    }
+  let openedGroupId = $state<string>();
+  const openedGroup = $derived(
+    isListView ? duplicates.find(({ duplicateId }) => duplicateId === openedGroupId) : undefined,
+  );
+  const viewedAssets = $derived(
+    duplicates.find(({ assets }) => assets.some(({ id }) => id === assetViewerManager.asset?.id))?.assets ?? [],
+  );
 
-    return callback();
-  };
+  onDestroy(() => assetViewerManager.showAssetViewer(false));
 
   const deletedNotification = (trashedCount: number) => {
     if (!trashedCount) {
@@ -111,153 +130,23 @@
     toastManager.primary(message);
   };
 
-  const handleResolve = async (duplicateId: string, duplicateAssetIds: string[], trashIds: string[]) => {
-    const forceDelete = !config.trash.enabled;
-    const shouldConfirmDelete = trashIds.length > 0 && forceDelete;
+  const countTrashed = (groups: DuplicateResolveGroupDto[]) =>
+    groups.reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0);
 
-    return withConfirmation(
-      async () => {
-        const keepAssetIds = duplicateAssetIds.filter((id) => !trashIds.includes(id));
-
-        await executeMutation(
-          resolveDuplicatesMutation,
-          [{ duplicateResolveDto: { groups: [{ duplicateId, keepAssetIds, trashAssetIds: trashIds }] } }],
-          {
-            onSuccess: ([{ success, error, errorMessage = error }]) => {
-              if (!success) {
-                handleError(new Error(errorMessage), $t('errors.unable_to_resolve_duplicate'));
-                return;
-              }
-
-              deletedNotification(trashIds.length);
-              void navigateToDuplicatesIndex();
-            },
-          },
-        );
-      },
-      shouldConfirmDelete ? $t('delete_duplicates_confirmation') : undefined,
-      shouldConfirmDelete ? $t('permanently_delete') : undefined,
-    );
-  };
-
-  const handleStack = async (duplicateId: string, assets: AssetResponseDto[]) => {
-    const assetIds = assets.map((asset) => asset.id);
-    await executeMutation(createStackMutation, [{ stackCreateDto: { assetIds } }], {
-      onSuccess: () => void handleStacked(duplicateId, assetIds),
-    });
-  };
-
-  const handleStacked = (duplicateId: string, assetIds: string[]) =>
-    executeMutation(
-      () => updateAssetsMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } }),
-      [{ assetBulkUpdateDto: { ids: assetIds, duplicateId: null } }],
-      {
-        onSuccess: () => {
-          removeDuplicateGroups([duplicateId]);
-          void navigateToDuplicatesIndex();
-        },
-      },
-    );
-
-  const handleDeduplicateAll = async () => {
-    // Use server-provided suggestedKeepAssetIds from each group
-    const idsToDelete = duplicates.flatMap((group) => {
-      const keepIds = new Set(group.suggestedKeepAssetIds);
-      return group.assets.map((asset) => asset.id).filter((id) => !keepIds.has(id));
-    });
-
-    let prompt, confirmText;
-    if (config.trash.enabled) {
-      prompt = $t('bulk_trash_duplicates_confirmation', { values: { count: idsToDelete.length } });
-      confirmText = $t('confirm');
-    } else {
-      prompt = $t('bulk_delete_duplicates_confirmation', { values: { count: idsToDelete.length } });
-      confirmText = $t('permanently_delete');
-    }
-
-    return withConfirmation(
-      async () => {
-        const groups = duplicates.map((group) => {
-          const keepIds = new Set(group.suggestedKeepAssetIds);
-          return {
-            duplicateId: group.duplicateId,
-            keepAssetIds: group.suggestedKeepAssetIds,
-            trashAssetIds: group.assets.map((asset) => asset.id).filter((id) => !keepIds.has(id)),
-          };
-        });
-
-        await executeMutation(resolveDuplicatesMutation, [{ duplicateResolveDto: { groups } }], {
-          onSuccess: (response) => {
-            if (response.some(({ success }) => !success)) {
-              toastManager.danger($t('errors.unable_to_resolve_duplicate'));
-            }
-
-            deletedNotification(idsToDelete.length);
-            void goto(Route.duplicatesUtility());
-          },
-        });
-      },
-      prompt,
-      confirmText,
-    );
-  };
-
-  const handleKeepAll = async () => {
-    const ids = duplicates.map(({ duplicateId }) => duplicateId);
-    return withConfirmation(
-      async () => {
-        await executeMutation(deleteDuplicatesMutation, [{ bulkIdsDto: { ids } }], {
-          onSuccess: () => void goto(Route.duplicatesUtility()),
-        });
-      },
-      $t('bulk_keep_duplicates_confirmation', { values: { count: ids.length } }),
-      $t('confirm'),
-    );
-  };
-
-  const handleResolveSelected = async (groups: DuplicateResolveGroupDto[]) => {
-    const trashCount = groups.reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0);
-    const values = { count: trashCount, groups: groups.length };
-    const isConfirmed = await modalManager.showDialog(
-      config.trash.enabled
-        ? { prompt: $t('bulk_trash_selected_duplicates_confirmation', { values }), confirmText: $t('confirm') }
-        : {
-            prompt: $t('bulk_delete_selected_duplicates_confirmation', { values }),
-            confirmText: $t('permanently_delete'),
-          },
-    );
-    if (!isConfirmed) {
-      return [];
-    }
-
+  const resolveGroups = async (groups: DuplicateResolveGroupDto[]) => {
     const results = await executeMutation(resolveDuplicatesMutation, [{ duplicateResolveDto: { groups } }]);
-    if (!results) {
-      return [];
+    const failure = results?.find(({ success }) => !success);
+    if (failure) {
+      handleError(new Error(failure.errorMessage ?? failure.error), $t('errors.unable_to_resolve_duplicate'));
     }
-
-    const resolvedIds = new Set(results.filter(({ success }) => success).map(({ id }) => id));
-    if (resolvedIds.size < groups.length) {
-      toastManager.danger($t('errors.unable_to_resolve_duplicate'));
-    }
-    deletedNotification(
-      groups
-        .filter(({ duplicateId }) => resolvedIds.has(duplicateId))
-        .reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0),
-    );
-    return [...resolvedIds];
+    return results?.filter(({ success }) => success).map(({ id }) => id) ?? [];
   };
 
-  const handleKeepSelected = async (ids: string[]) => {
-    const isConfirmed = await modalManager.showDialog({
-      prompt: $t('bulk_keep_selected_duplicates_confirmation', { values: { count: ids.length } }),
-      confirmText: $t('confirm'),
-    });
-    if (!isConfirmed) {
-      return [];
-    }
+  const keepGroupsMutation = () => deleteDuplicatesMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } });
 
+  const keepGroups = async (ids: string[], mutation = keepGroupsMutation) => {
     let isKept = false;
-    await executeMutation(deleteDuplicatesMutation, [{ bulkIdsDto: { ids } }], {
+    await executeMutation(mutation, [{ bulkIdsDto: { ids } }], {
       onSuccess: () => {
         isKept = true;
       },
@@ -265,8 +154,8 @@
     return isKept ? ids : [];
   };
 
-  const handleStackSelected = async (groups: { duplicateId: string; assetIds: string[] }[]) => {
-    const stackedGroups: typeof groups = [];
+  const stackGroups = async (groups: DuplicateStackGroup[]) => {
+    const stackedGroups: DuplicateStackGroup[] = [];
     for (const group of groups) {
       const stack = await executeMutation(createStackMutation, [{ stackCreateDto: { assetIds: group.assetIds } }]);
       if (stack) {
@@ -292,29 +181,128 @@
     return isUpdated ? stackedIds : [];
   };
 
+  const processGroups = async (ids: string[], action: () => Promise<string[]>, confirm?: ConfirmOptions) => {
+    if (confirm && !(await modalManager.showDialog(confirm))) {
+      return;
+    }
+
+    openedGroupId = undefined;
+    await review.process(ids, action);
+  };
+
+  const processResolvedGroups = (
+    groups: DuplicateResolveGroupDto[],
+    confirm?: ConfirmOptions,
+    { isSilent = false } = {},
+  ) =>
+    processGroups(
+      groups.map(({ duplicateId }) => duplicateId),
+      async () => {
+        const resolvedIds = new Set(await resolveGroups(groups));
+        if (!isSilent) {
+          deletedNotification(countTrashed(groups.filter(({ duplicateId }) => resolvedIds.has(duplicateId))));
+        }
+        return [...resolvedIds];
+      },
+      confirm,
+    );
+
+  const handleResolve = (group: DuplicateResponseDto, options?: { isSilent: boolean }) => {
+    const resolveGroup = review.toResolveGroup(group);
+    const isPermanent = resolveGroup.trashAssetIds.length > 0 && !config.trash.enabled;
+
+    return processResolvedGroups(
+      [resolveGroup],
+      isPermanent ? { prompt: $t('delete_duplicates_confirmation'), confirmText: $t('permanently_delete') } : undefined,
+      options,
+    );
+  };
+
+  const handleKeep = ({ duplicateId }: DuplicateResponseDto) =>
+    processGroups([duplicateId], () => keepGroups([duplicateId]));
+
+  const handleStack = (group: DuplicateResponseDto) =>
+    processGroups([group.duplicateId], () => stackGroups([review.toStackGroup(group)]));
+
+  const handleDeduplicateAll = () => {
+    const groups = duplicates.map((group) => review.toResolveGroup(group));
+    const values = { count: countTrashed(groups) };
+
+    return processResolvedGroups(
+      groups,
+      config.trash.enabled
+        ? { prompt: $t('bulk_trash_duplicates_confirmation', { values }), confirmText: $t('confirm') }
+        : { prompt: $t('bulk_delete_duplicates_confirmation', { values }), confirmText: $t('permanently_delete') },
+    );
+  };
+
+  const handleKeepAll = () => {
+    const ids = duplicates.map(({ duplicateId }) => duplicateId);
+    return processGroups(ids, () => keepGroups(ids, deleteDuplicatesMutation), {
+      prompt: $t('bulk_keep_duplicates_confirmation', { values: { count: ids.length } }),
+      confirmText: $t('confirm'),
+    });
+  };
+
+  const handleResolveSelected = () => {
+    const groups = review.selectedGroups.map((group) => review.toResolveGroup(group));
+    const values = { count: countTrashed(groups), groups: groups.length };
+
+    return processResolvedGroups(
+      groups,
+      config.trash.enabled
+        ? { prompt: $t('bulk_trash_selected_duplicates_confirmation', { values }), confirmText: $t('confirm') }
+        : {
+            prompt: $t('bulk_delete_selected_duplicates_confirmation', { values }),
+            confirmText: $t('permanently_delete'),
+          },
+    );
+  };
+
+  const handleKeepSelected = () => {
+    const ids = review.selectedGroups.map(({ duplicateId }) => duplicateId);
+    return processGroups(ids, () => keepGroups(ids), {
+      prompt: $t('bulk_keep_selected_duplicates_confirmation', { values: { count: ids.length } }),
+      confirmText: $t('confirm'),
+    });
+  };
+
+  const handleStackSelected = () => {
+    const groups = review.selectedGroups.map((group) => review.toStackGroup(group));
+    return processGroups(
+      groups.map(({ duplicateId }) => duplicateId),
+      () => stackGroups(groups),
+    );
+  };
+
   const toggleView = () =>
     goto(isListView ? Route.duplicatesUtility({ index: duplicatesIndex }) : Route.duplicatesUtility({ view: 'list' }));
 
   const getIndexLink = (index: number) => Route.duplicatesUtility({ index: correctDuplicatesIndex(index) });
 
-  const navigateToIndex = (index: number) => goto(getIndexLink(index));
-
   let firstHref = $derived(getIndexLink(0));
   let previousHref = $derived(getIndexLink(Math.max(duplicatesIndex - 1, 0)));
   let nextHref = $derived(getIndexLink(Math.min(duplicatesIndex + 1, duplicates.length - 1)));
   let lastHref = $derived(getIndexLink(duplicates.length - 1));
-</script>
 
-<svelte:window
-  {@attach shortcuts(
-    assetViewerManager.isViewing || isListView
-      ? []
+  const shortcutList = $derived.by((): ShortcutOptions[] => {
+    if (assetViewerManager.isViewing || modalManager.isOpen()) {
+      return [];
+    }
+
+    return isListView
+      ? [
+          { shortcut: { key: 'a', ctrl: true }, onShortcut: () => review.selectAll() },
+          { shortcut: { key: 'Escape' }, onShortcut: () => review.clearSelection() },
+        ]
       : [
           { shortcut: { key: 'ArrowLeft' }, onShortcut: () => goto(previousHref) },
           { shortcut: { key: 'ArrowRight' }, onShortcut: () => goto(nextHref) },
-        ],
-  )}
-/>
+        ];
+  });
+</script>
+
+<svelte:window {@attach shortcuts(shortcutList)} />
 
 <UserPageLayout title={data.meta.title + ` (${duplicates.length.toLocaleString($locale)})`} scrollbar={true}>
   {#snippet buttons()}
@@ -355,7 +343,7 @@
         color="secondary"
         icon={mdiKeyboard}
         title={$t('show_keyboard_shortcuts')}
-        onclick={() => modalManager.show(ShortcutsModal, { shortcuts: duplicateShortcuts })}
+        onclick={() => modalManager.show(ShortcutsModal, { shortcuts: isListView ? listShortcuts : compareShortcuts })}
         aria-label={$t('show_keyboard_shortcuts')}
       />
     </HStack>
@@ -369,21 +357,23 @@
 
       {#if isListView}
         <DuplicatesList
-          {duplicates}
-          onResolve={handleResolveSelected}
-          onKeep={handleKeepSelected}
-          onStack={handleStackSelected}
-          onOpen={(index) => navigateToIndex(index)}
+          {review}
+          onResolveSelected={handleResolveSelected}
+          onKeepSelected={handleKeepSelected}
+          onStackSelected={handleStackSelected}
+          onResolve={(group) => handleResolve(group, { isSilent: true })}
+          onKeep={handleKeep}
+          onStack={handleStack}
+          onOpen={({ duplicateId }) => (openedGroupId = duplicateId)}
         />
       {:else}
         {#key duplicates[duplicatesIndex].duplicateId}
           <DuplicatesCompareControl
-            assets={duplicates[duplicatesIndex].assets}
-            suggestedKeepAssetIds={duplicates[duplicatesIndex].suggestedKeepAssetIds}
+            group={duplicates[duplicatesIndex]}
+            {review}
             bind:showMore
-            onResolve={(duplicateAssetIds, trashIds) =>
-              handleResolve(duplicates[duplicatesIndex].duplicateId, duplicateAssetIds, trashIds)}
-            onStack={(assets) => handleStack(duplicates[duplicatesIndex].duplicateId, assets)}
+            onResolve={() => handleResolve(duplicates[duplicatesIndex])}
+            onStack={() => handleStack(duplicates[duplicatesIndex])}
           />
           <div class="mx-auto mb-16 max-w-5xl">
             <div class="mb-4 flex w-full place-content-center place-items-center items-center justify-between sm:px-6">
@@ -441,3 +431,16 @@
     {/if}
   </div>
 </UserPageLayout>
+
+{#if assetViewerManager.isViewing}
+  <DuplicateAssetViewer assets={viewedAssets} />
+{:else if openedGroup && !page.params.assetId}
+  <DuplicateDetailModal
+    group={openedGroup}
+    {review}
+    bind:showMore
+    onResolve={() => handleResolve(openedGroup)}
+    onStack={() => handleStack(openedGroup)}
+    onClose={() => (openedGroupId = undefined)}
+  />
+{/if}

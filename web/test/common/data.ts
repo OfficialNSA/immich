@@ -374,6 +374,10 @@ export class MockData {
     return this.assets.get(id);
   }
 
+  stackList() {
+    return [...this.stacks.values()];
+  }
+
   getStack(id: string) {
     return this.stacks.get(id);
   }

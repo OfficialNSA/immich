@@ -42,7 +42,7 @@ test.describe('stack', () => {
     await app.timeline.select(first);
     await app.timeline.select(second);
 
-    await app.timeline.selectionBar.stack();
+    await app.timeline.selectionBar.stackButton.click();
 
     expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [first.id, second.id] } });
     await expect(app.toast('stacked_assets_count')).toBeVisible();

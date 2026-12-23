@@ -369,7 +369,7 @@ const createTimeline = (page: Page, data: MockData) => {
       download: () => menuItem('download'),
       linkLivePhoto: () => menuItem('link_motion_video'),
       unlinkLivePhoto: () => menuItem('unlink_motion_video'),
-      stack: () => menuItem('stack'),
+      stackButton: page.getByRole('button', { name: 'stack', exact: true }),
       unstack: () => menuItem('unstack'),
 
       moveOffLockedFolder: async () => {

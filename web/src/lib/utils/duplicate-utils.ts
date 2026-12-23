@@ -31,7 +31,7 @@ import type { MessageFormatter } from 'svelte-i18n';
 const formatISODateToLocale = (iso: string, locale: string | undefined): string =>
   fromISODateTimeUTC(iso).toLocaleString({ month: 'short', day: 'numeric', year: 'numeric' }, { locale });
 
-const getDateTime = (asset: AssetResponseDto) => {
+export const getDateTime = (asset: AssetResponseDto) => {
   const timeZone = asset.exifInfo?.timeZone;
   return timeZone && asset.exifInfo?.dateTimeOriginal
     ? fromISODateTime(asset.exifInfo.dateTimeOriginal, timeZone)

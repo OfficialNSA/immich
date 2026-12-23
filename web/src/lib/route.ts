@@ -140,6 +140,7 @@ export const Route = {
   duplicatesUtility: (params?: { index?: number; view?: 'list' }) => '/utilities/duplicates' + asQueryString(params),
   largeFileUtility: () => '/utilities/large-files',
   geolocationUtility: () => '/utilities/geolocation',
+  stacksUtility: () => '/utilities/stacks',
 
   // workflows
   workflows: () => '/workflows',

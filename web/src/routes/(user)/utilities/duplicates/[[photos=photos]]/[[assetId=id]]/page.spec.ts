@@ -1,7 +1,9 @@
 import { Route } from '#lib/route.ts';
+import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { expect } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -205,4 +207,186 @@ test('clicking a list row ticks it and stacking puts the kept picture first', as
     body: { ids: [groups[0][0].id, groups[0][1].id, groups[1][1].id, groups[1][0].id], duplicateId: null },
   });
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
+});
+
+test('the list shows the folder and date of each picture', async ({ data, router, render }) => {
+  const base = factory.asset();
+  const asset = {
+    ...base,
+    originalPath: '/photos/holiday/IMG_0001.jpg',
+    exifInfo: { ...base.exifInfo, dateTimeOriginal: '2022-10-23T15:45:00.000Z', timeZone: 'UTC' },
+  };
+  data.addDuplicates([asset, factory.asset()]);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await expect.element(page.getByText('/photos/holiday', { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/23.*2022|2022.*23/).first()).toBeVisible();
+});
+
+const addGroups = (data: MockData, count: number) => {
+  const groups = Array.from({ length: count }, () => [factory.asset(), factory.asset()]);
+  for (const assets of groups) {
+    data.addDuplicates(assets);
+  }
+  return groups;
+};
+
+test('ticked groups and marks survive the detail dialog and the compare view', async ({
+  data,
+  router,
+  render,
+  app,
+}) => {
+  addGroups(data, 3);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.groupCheckbox(0).click();
+  await app.duplicates.list.groupCheckbox(2).click();
+  await app.duplicates.list.viewGroupButton(1).click();
+  await app.duplicates.dialogKeepToggle(1).click();
+  await app.duplicates.dialogCloseButton.click();
+
+  await expect.element(app.duplicates.dialog).not.toBeInTheDocument();
+  await expect.element(app.duplicates.list.keepToggle(1, 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
+
+  await app.duplicates.compareViewButton.click();
+  await expect.element(app.duplicates.groupPosition(1, 3)).toBeVisible();
+  await app.duplicates.listViewButton.click();
+
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
+  await expect.element(app.duplicates.list.groupCheckbox(1)).not.toBeChecked();
+  await expect.element(app.duplicates.list.groupCheckbox(2)).toBeChecked();
+  await expect.element(app.duplicates.list.keepToggle(1, 1)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('card actions move the next card under the pointer before the server answers', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = addGroups(data, 4);
+  const ids = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  const { promise: answer, resolve: sendAnswer } = Promise.withResolvers<void>();
+  api.on({
+    resolveDuplicates: async ({ body }) => {
+      await answer;
+      return { json: data.resolveDuplicates(body) };
+    },
+  });
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+  const getButtonTop = () => app.duplicates.list.trashGroupButton(0).element().getBoundingClientRect().top;
+  await app.duplicates.list.trashGroupButton(0).hover();
+  const top = getButtonTop();
+
+  await app.duplicates.list.trashGroupButton(0).click();
+  await expect.element(app.duplicates.list.groupRow(2)).toBeVisible();
+  await expect.element(app.duplicates.list.groupRow(3)).not.toBeInTheDocument();
+  expect(getButtonTop()).toBe(top);
+  await app.duplicates.list.trashGroupButton(0).click();
+  await expect.element(app.duplicates.list.groupRow(2)).not.toBeInTheDocument();
+  expect(getButtonTop()).toBe(top);
+
+  sendAnswer();
+  await settle();
+  for (const index of [0, 1]) {
+    expect(api.resolveDuplicates).toHaveBeenCalledWith({
+      body: {
+        groups: [
+          { duplicateId: ids[index], keepAssetIds: [groups[index][0].id], trashAssetIds: [groups[index][1].id] },
+        ],
+      },
+    });
+  }
+  await expect.element(app.duplicates.list.groupRow(1)).toBeVisible();
+  await expect.element(app.duplicates.list.groupRow(2)).not.toBeInTheDocument();
+});
+
+test('a card returns ticked when its action fails', async ({ data, router, render, settle, api, logger, app }) => {
+  addGroups(data, 2);
+  api.on({ resolveDuplicates: ({ body }) => ({ json: [{ id: body.groups[0].duplicateId, success: false }] }) });
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.groupCheckbox(0).click();
+  await app.duplicates.list.trashGroupButton(0).click();
+  await settle();
+
+  expect(api.resolveDuplicates).toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalledWith(/handleError/);
+  await expect.element(app.duplicates.list.groupRow(1)).toBeVisible();
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
+});
+
+test('card actions keep and stack a single group', async ({ data, router, render, settle, api, app }) => {
+  const groups = addGroups(data, 2);
+  const [{ duplicateId }] = data.duplicateList();
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.keepGroupButton(0).click();
+  await settle();
+  await app.duplicates.list.stackGroupButton(0).click();
+  await settle();
+  await settle();
+
+  const assetIds = groups[1].map(({ id }) => id);
+  expect(api.deleteDuplicates).toHaveBeenCalledWith({ body: { ids: [duplicateId] } });
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds } });
+  expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: assetIds, duplicateId: null } });
+  await expect.element(app.duplicates.emptyMessage).toBeVisible();
+});
+
+test('ctrl and shift tick cards even when a picture is clicked', async ({ data, router, render, app }) => {
+  addGroups(data, 5);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+
+  await app.duplicates.list.keepToggle(0, 1).click({ modifiers: ['Control'] });
+  await app.duplicates.list.keepToggle(2, 1).click({ modifiers: ['Control'] });
+  await app.duplicates.list.keepToggle(4, 1).click({ modifiers: ['Shift'] });
+
+  for (const [index, isChecked] of [true, false, true, true, true].entries()) {
+    const checkbox = expect.element(app.duplicates.list.groupCheckbox(index));
+    await (isChecked ? checkbox : checkbox.not).toBeChecked();
+    await expect.element(app.duplicates.list.keepToggle(index, 1)).toHaveAttribute('aria-pressed', 'false');
+  }
+
+  await userEvent.keyboard('{Escape}');
+  await expect.element(app.duplicates.list.selectedCount).not.toBeInTheDocument();
+});
+
+test('escape closes the detail dialog without unticking cards', async ({ data, router, render, app }) => {
+  addGroups(data, 2);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+  await app.duplicates.list.groupCheckbox(0).click();
+
+  await app.duplicates.list.viewGroupButton(1).click();
+  await expect.element(app.duplicates.dialog).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+
+  await expect.element(app.duplicates.dialog).not.toBeInTheDocument();
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
+});
+
+test('escape dismisses a confirmation without unticking cards', async ({ data, router, render, api, app }) => {
+  addGroups(data, 2);
+  await router.goto(Route.duplicatesUtility({ view: 'list' }));
+  await render(Page, load);
+  await app.duplicates.list.groupCheckbox(0).click();
+
+  await app.duplicates.list.keepSelectedButton.click();
+  await expect.element(app.duplicates.dialog).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+
+  await expect.element(app.duplicates.dialog).not.toBeInTheDocument();
+  await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
+  expect(api.deleteDuplicates).not.toHaveBeenCalled();
 });

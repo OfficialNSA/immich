@@ -221,15 +221,36 @@ export const createApp = () => {
       keepAllButton: button('keep_all').first(),
       groupPosition: (current: number, total: number) => page.getByText(`${current} / ${total}`),
       emptyMessage: page.getByText('no_duplicates_found'),
+      compareViewButton: button('duplicates_view_compare'),
+      listViewButton: button('duplicates_view_list'),
+      dialog: page.getByRole('dialog'),
+      dialogKeepToggle: (index: number) =>
+        page.getByRole('dialog').getByRole('button', { name: 'keep', exact: true }).nth(index),
+      dialogCloseButton: page.getByRole('dialog').getByRole('button', { name: /^close$/i }),
       list: {
         groupRow: (index: number) => page.getByTestId('duplicate-group').nth(index),
         groupCheckbox: (index: number) => page.getByRole('checkbox', { name: 'select', exact: true }).nth(index),
         keepToggle: (group: number, asset: number) =>
           page.getByTestId('duplicate-group').nth(group).getByRole('button', { name: 'keep', exact: true }).nth(asset),
         deduplicateSelectedButton: button('deduplicate_selected'),
-        keepSelectedButton: button('keep_selected'),
-        stackSelectedButton: button('stack'),
+        keepSelectedButton: button('keep_selected').first(),
+        stackSelectedButton: button('stack').first(),
+        selectedCount: page.getByText('selected_count', { exact: true }),
+        trashGroupButton: (index: number) =>
+          page.getByTestId('duplicate-group').nth(index).getByRole('button', { name: 'trash_count', exact: true }),
+        keepGroupButton: (index: number) =>
+          page.getByTestId('duplicate-group').nth(index).getByRole('button', { name: 'keep_selected', exact: true }),
+        stackGroupButton: (index: number) =>
+          page.getByTestId('duplicate-group').nth(index).getByRole('button', { name: 'stack', exact: true }),
+        viewGroupButton: (index: number) =>
+          page.getByTestId('duplicate-group').nth(index).getByRole('button', { name: 'view', exact: true }),
       },
+    },
+    stacks: {
+      stack: (index: number) => page.getByTestId('stack').nth(index),
+      unstackButton: (index: number) =>
+        page.getByTestId('stack').nth(index).getByRole('button', { name: 'unstack', exact: true }),
+      emptyMessage: page.getByText('no_stacks_found', { exact: true }),
     },
     tags: {
       createButton: button('create_tag'),

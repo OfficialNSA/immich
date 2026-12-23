@@ -122,12 +122,12 @@
     <ActionButton action={Actions.MoveToMainAlbum} />
 
     {#if assetMultiSelectManager.isAllUserOwned}
+      <ActionButton action={StackActions.Stack} />
       <ActionButton action={Actions.Favorite} />
       <ActionButton action={Actions.Unfavorite} />
 
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem />
-        <ActionMenuItem action={StackActions.Stack} />
         <ActionMenuItem action={StackActions.Unstack} />
         {#if isLinkActionAvailable}
           <LinkLivePhotoAction

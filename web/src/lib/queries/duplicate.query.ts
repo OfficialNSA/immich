@@ -1,12 +1,13 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { deleteDuplicates, getAssetDuplicates, resolveDuplicates } from '@immich/sdk';
-import { queryOptions } from '@tanstack/svelte-query';
+import { queryOptions, type MutationMeta } from '@tanstack/svelte-query';
 
 export const getAssetDuplicatesQuery = () =>
   queryOptions({
     queryKey: QueryKeys.duplicates(),
     queryFn: ({ signal }) => getAssetDuplicates({ signal }),
+    structuralSharing: false,
   });
 
 export const removeDuplicateGroups = (ids: string[]) => {
@@ -22,8 +23,11 @@ export const resolveDuplicatesMutation = () =>
     meta: { error: { toast: 'errors.unable_to_resolve_duplicate' } },
   });
 
-export const deleteDuplicatesMutation = () =>
+export const deleteDuplicatesMutation = (meta?: MutationMeta) =>
   asMutation(deleteDuplicates, {
     onSuccess: (_, [{ bulkIdsDto }]) => removeDuplicateGroups(bulkIdsDto.ids),
-    meta: { success: { toast: 'resolved_all_duplicates' }, error: { toast: 'errors.unable_to_resolve_duplicate' } },
+    meta: meta ?? {
+      success: { toast: 'resolved_all_duplicates' },
+      error: { toast: 'errors.unable_to_resolve_duplicate' },
+    },
   });
