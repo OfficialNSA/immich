@@ -12,5 +12,6 @@ abstract class TimelineConfig with _$TimelineConfig {
     @Default(true) bool storageIndicator,
     @Default(false) bool smoothScrubbing,
     @Default(false) bool hideUnsorted,
+    @Default(false) bool hideNotUploaded,
   }) = _TimelineConfig;
 }

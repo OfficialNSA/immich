@@ -51,7 +51,15 @@ class TimelineFactory {
     return group == GroupAssetsBy.auto ? GroupAssetsBy.day : group;
   }
 
-  TimelineService main(List<String> timelineUsers) => TimelineService(_timelineRepository.main(timelineUsers, groupBy));
+  TimelineService main(List<String> timelineUsers, {Set<String>? mainAlbumIds, bool includeNotUploaded = true}) =>
+      TimelineService(
+        _timelineRepository.main(
+          timelineUsers,
+          groupBy,
+          mainAlbumIds: mainAlbumIds,
+          includeNotUploaded: includeNotUploaded,
+        ),
+      );
 
   TimelineService localAlbum({required String albumId}) =>
       TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
@@ -65,9 +73,6 @@ class TimelineFactory {
       TimelineService(
         _timelineRepository.unsorted(userId, mainAlbumIds, groupBy, restrictToAssetIds: restrictToAssetIds),
       );
-
-  TimelineService sorted(List<String> timelineUsers, Set<String> mainAlbumIds) =>
-      TimelineService(_timelineRepository.sorted(timelineUsers, mainAlbumIds, groupBy));
 
   TimelineService recentlyAdded(String userId) => TimelineService(_timelineRepository.recentlyAdded(userId, groupBy));
 

@@ -51,6 +51,7 @@ enum SettingsKey<T> {
   timelineStorageIndicator<bool>(),
   timelineSmoothScrubbing<bool>(),
   timelineHideUnsorted<bool>(),
+  timelineHideNotUploaded<bool>(),
 
   // Review
   reviewExcludedSources<List<String>>(codec: ListCodec(PrimitiveCodec.string)),

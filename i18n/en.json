@@ -2362,6 +2362,8 @@
   "time_based_memories": "Time-based memories",
   "time_based_memories_duration": "Number of seconds to display each image.",
   "timeline": "Timeline",
+  "timeline_awaiting_review": "Awaiting review",
+  "timeline_not_uploaded": "Not uploaded",
   "timezone": "Timezone",
   "to_archive": "Archive",
   "to_change_password": "Change password",

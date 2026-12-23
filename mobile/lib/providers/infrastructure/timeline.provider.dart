@@ -17,9 +17,12 @@ final timelineServiceProvider = Provider<TimelineService>(
     final factory = ref.watch(timelineFactoryProvider);
     final hideUnsorted = ref.watch(appConfigProvider.select((config) => config.timeline.hideUnsorted));
     final mainAlbumIds = hideUnsorted ? ref.watch(Store.mainAlbums.ids()).valueOrNull : null;
-    final timelineService = mainAlbumIds == null
-        ? factory.main(timelineUsers)
-        : factory.sorted(timelineUsers, mainAlbumIds);
+    final hideNotUploaded = ref.watch(appConfigProvider.select((config) => config.timeline.hideNotUploaded));
+    final timelineService = factory.main(
+      timelineUsers,
+      mainAlbumIds: mainAlbumIds,
+      includeNotUploaded: !hideNotUploaded,
+    );
     ref.onDispose(timelineService.dispose);
     return timelineService;
   },

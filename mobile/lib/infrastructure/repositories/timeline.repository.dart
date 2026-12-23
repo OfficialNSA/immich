@@ -35,26 +35,64 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
         .map((users) => users..add(userId));
   }
 
-  TimelineQuery main(List<String> userIds, GroupAssetsBy groupBy) => (
-    bucketSource: () => _watchMainBucket(userIds, groupBy: groupBy),
-    assetSource: (offset, count) => _getMainBucketAssets(userIds, offset: offset, count: count),
+  TimelineQuery main(
+    List<String> userIds,
+    GroupAssetsBy groupBy, {
+    Set<String>? mainAlbumIds,
+    bool includeNotUploaded = true,
+  }) => (
+    bucketSource: () =>
+        _watchMainBucket(userIds, groupBy: groupBy, mainAlbumIds: mainAlbumIds, includeNotUploaded: includeNotUploaded),
+    assetSource: (offset, count) => _getMainBucketAssets(
+      userIds,
+      offset: offset,
+      count: count,
+      mainAlbumIds: mainAlbumIds,
+      includeNotUploaded: includeNotUploaded,
+    ),
     origin: TimelineOrigin.main,
   );
 
-  Stream<List<Bucket>> _watchMainBucket(List<String> userIds, {GroupAssetsBy groupBy = GroupAssetsBy.day}) {
+  Stream<List<Bucket>> _watchMainBucket(
+    List<String> userIds, {
+    required GroupAssetsBy groupBy,
+    required Set<String>? mainAlbumIds,
+    required bool includeNotUploaded,
+  }) {
     if (groupBy == GroupAssetsBy.none || groupBy == GroupAssetsBy.auto) {
       throw UnsupportedError("$groupBy is not supported for watchMainBucket");
     }
 
-    return _db.mergedAssetDrift.mergedBucket(userIds: userIds, groupBy: groupBy.index).map((row) {
-      final date = row.bucketDate!.truncateDate(groupBy);
-      return TimeBucket(date: date, assetCount: row.assetCount);
-    }).watch();
+    return _db.mergedAssetDrift
+        .mergedBucket(
+          userIds: userIds,
+          groupBy: groupBy.index,
+          includeNotUploaded: includeNotUploaded,
+          includeUnsorted: mainAlbumIds == null,
+          mainAlbumIds: [...?mainAlbumIds],
+        )
+        .map((row) {
+          final date = row.bucketDate!.truncateDate(groupBy);
+          return TimeBucket(date: date, assetCount: row.assetCount);
+        })
+        .watch();
   }
 
-  Future<List<BaseAsset>> _getMainBucketAssets(List<String> userIds, {required int offset, required int count}) {
+  Future<List<BaseAsset>> _getMainBucketAssets(
+    List<String> userIds, {
+    required int offset,
+    required int count,
+    required Set<String>? mainAlbumIds,
+    required bool includeNotUploaded,
+  }) {
     return _db.mergedAssetDrift
-        .mergedAsset(userIds: userIds, limit: (_) => Limit(count, offset))
+        .mergedAsset(
+          userIds: userIds,
+          includeNotUploaded: includeNotUploaded,
+          includeUnsorted: mainAlbumIds == null,
+          mainAlbumIds: [...?mainAlbumIds],
+          limit: (_) => Limit(count, offset),
+        )
         .map(
           (row) => row.remoteId != null && row.ownerId != null
               ? RemoteAsset(
@@ -325,17 +363,6 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     },
     groupBy: groupBy,
     origin: TimelineOrigin.review,
-    joinLocal: true,
-  );
-
-  TimelineQuery sorted(List<String> userIds, Set<String> mainAlbumIds, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() &
-        row.visibility.equalsValue(AssetVisibility.timeline) &
-        row.ownerId.isIn(userIds) &
-        row.id.isInQuery(_mainAlbumAssetIds(mainAlbumIds)),
-    groupBy: groupBy,
-    origin: TimelineOrigin.main,
     joinLocal: true,
   );
 

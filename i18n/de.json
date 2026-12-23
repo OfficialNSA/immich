@@ -2435,6 +2435,8 @@
   "time_based_memories": "Zeitbasierte Erinnerungen",
   "time_based_memories_duration": "Anzahl der Sekunden, die jedes Bild angezeigt wird.",
   "timeline": "Zeitleiste",
+  "timeline_awaiting_review": "Nicht überprüfte",
+  "timeline_not_uploaded": "Nicht hochgeladene",
   "timezone": "Zeitzone",
   "to_archive": "Archivieren",
   "to_change_password": "Passwort ändern",

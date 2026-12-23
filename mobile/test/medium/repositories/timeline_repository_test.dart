@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/table/remote/stack.drift.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/timeline.repository.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -239,6 +240,53 @@ void main() {
 
       expect(buckets, hasLength(1));
       expect(buckets.single.assetCount, 1);
+    });
+  });
+
+  group('main timeline filters', () {
+    late String userId;
+    late String mainAlbumId;
+
+    setUp(() async {
+      userId = (await ctx.newUser()).id;
+      mainAlbumId = (await ctx.newRemoteAlbum(ownerId: userId)).id;
+      await ctx.newRemoteAsset(id: 'sorted', ownerId: userId, createdAt: DateTime.utc(2024, 1, 4, 12));
+      await ctx.newRemoteAlbumAsset(albumId: mainAlbumId, assetId: 'sorted');
+      await ctx.newRemoteAsset(id: 'unsorted', ownerId: userId, createdAt: DateTime.utc(2024, 1, 3, 12));
+      await ctx.newLocalAlbum(id: 'camera', backupSelection: .selected);
+      await ctx.newLocalAsset(id: 'device', createdAt: DateTime.utc(2024, 1, 2, 12));
+      await ctx.newLocalAlbumAsset(albumId: 'camera', assetId: 'device');
+    });
+
+    Future<List<String>> visible({required bool showUnsorted, required bool showNotUploaded}) async {
+      final query = sut.main(
+        [userId],
+        .day,
+        mainAlbumIds: showUnsorted ? null : {mainAlbumId},
+        includeNotUploaded: showNotUploaded,
+      );
+      final assets = await query.assetSource(0, 10);
+      final buckets = await query.bucketSource().first;
+      expect(buckets.fold<int>(0, (sum, bucket) => sum + bucket.assetCount), assets.length);
+      return assets.map((asset) => asset is RemoteAsset ? asset.id : (asset as LocalAsset).id).toList();
+    }
+
+    test('unsorted and not uploaded assets are filtered independently', () async {
+      expect(await visible(showUnsorted: true, showNotUploaded: true), ['sorted', 'unsorted', 'device']);
+      expect(await visible(showUnsorted: true, showNotUploaded: false), ['sorted', 'unsorted']);
+      expect(await visible(showUnsorted: false, showNotUploaded: true), ['sorted', 'device']);
+      expect(await visible(showUnsorted: false, showNotUploaded: false), ['sorted']);
+    });
+
+    test('a stack counts as sorted when any of its assets is in a main album', () async {
+      await ctx.db
+          .into(ctx.db.stackEntity)
+          .insert(StackEntityCompanion.insert(id: 'stack', ownerId: userId, primaryAssetId: 'cover'));
+      await ctx.newRemoteAsset(id: 'cover', ownerId: userId, stackId: 'stack', createdAt: DateTime.utc(2024, 1, 5, 12));
+      await ctx.newRemoteAsset(id: 'member', ownerId: userId, stackId: 'stack');
+      await ctx.newRemoteAlbumAsset(albumId: mainAlbumId, assetId: 'member');
+
+      expect(await visible(showUnsorted: false, showNotUploaded: false), ['cover', 'sorted']);
     });
   });
 }
