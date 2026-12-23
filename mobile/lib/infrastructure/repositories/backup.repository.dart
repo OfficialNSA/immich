@@ -4,8 +4,10 @@ import 'package:drift/drift.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/db/main/table/local/album_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/local/asset.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/presort.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.drift.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 
@@ -28,6 +30,21 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
       ..where(_db.localAlbumEntity.backupSelection.equalsValue(BackupSelection.excluded));
   }
 
+  bool get _isPresortEnabled => SettingsRepository.instance.appConfig.backup.presort;
+
+  Expression<bool> _hasPresortDecision($LocalAssetEntityTable lae, Iterable<PresortDecision> decisions) {
+    final presort = _db.presortDecisionEntity;
+    return existsQuery(
+      presort.selectOnly()
+        ..addColumns([presort.assetId])
+        ..where(
+          presort.assetId.equalsExp(lae.id) &
+              (presort.checksum.isNull() | presort.checksum.equalsExp(lae.checksum)) &
+              presort.decision.isInValues(decisions),
+        ),
+    );
+  }
+
   /// Returns all backup-related counts in a single query.
   ///
   /// - total:     number of distinct assets in selected albums, excluding those that are also in excluded albums
@@ -36,9 +53,12 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
   ///              (includes processing)
   /// - processing: number of those assets that are still preparing/have a null checksum
   ///
-  /// Unsupported assets that are not on the server are left out.
+  /// Unsupported assets that are not on the server are left out, and so are assets
+  /// that presorting holds back from the backup.
   Future<({int total, int remainder, int processing})> getAllCounts(String userId) async {
-    const sql = '''
+    final isPresortEnabled = _isPresortEnabled;
+    final sql =
+        '''
         SELECT
         COUNT(*) AS total_count,
         COUNT(*) FILTER (WHERE lae.checksum IS NULL) AS processing_count,
@@ -54,6 +74,16 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
                 AND la.backup_selection = ?2
         )
         AND (lae.unsupported = 0 OR rae.id IS NOT NULL)
+        AND (
+            rae.id IS NOT NULL
+            OR ${isPresortEnabled ? '' : 'NOT'} EXISTS (
+                SELECT 1
+                FROM presort_decision_entity pde
+                WHERE pde.asset_id = lae.id
+                    AND (pde.checksum IS NULL OR pde.checksum = lae.checksum)
+                    AND pde.decision = ?4
+            )
+        )
         AND NOT EXISTS (
             SELECT 1
             FROM local_album_asset_entity laa
@@ -70,8 +100,15 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
             Variable.withString(userId),
             Variable.withInt(BackupSelection.selected.index),
             Variable.withInt(BackupSelection.excluded.index),
+            Variable.withInt((isPresortEnabled ? PresortDecision.upload : PresortDecision.skip).index),
           ],
-          readsFrom: {_db.localAlbumAssetEntity, _db.localAlbumEntity, _db.localAssetEntity, _db.remoteAssetEntity},
+          readsFrom: {
+            _db.localAlbumAssetEntity,
+            _db.localAlbumEntity,
+            _db.localAssetEntity,
+            _db.remoteAssetEntity,
+            _db.presortDecisionEntity,
+          },
         )
         .getSingle();
 
@@ -83,12 +120,12 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
     );
   }
 
-  Future<List<LocalAsset>> getCandidates(String userId, {bool onlyHashed = true}) async {
+  SimpleSelectStatement<$LocalAssetEntityTable, LocalAssetEntityData> _notBackedUpQuery(String userId) {
     final selectedAlbumIds = _db.localAlbumEntity.selectOnly(distinct: true)
       ..addColumns([_db.localAlbumEntity.id])
       ..where(_db.localAlbumEntity.backupSelection.equalsValue(BackupSelection.selected));
 
-    final query = _db.localAssetEntity.select()
+    return _db.localAssetEntity.select()
       ..where(
         (lae) =>
             existsQuery(
@@ -108,7 +145,17 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
             ) &
             lae.id.isNotInQuery(_getExcludedSubquery()),
       )
-      ..where((lae) => lae.unsupported.equals(false))
+      ..where((lae) => lae.unsupported.equals(false));
+  }
+
+  Future<List<LocalAsset>> getCandidates(String userId, {bool onlyHashed = true}) async {
+    final isPresortEnabled = _isPresortEnabled;
+    final query = _notBackedUpQuery(userId)
+      ..where(
+        (lae) => isPresortEnabled
+            ? _hasPresortDecision(lae, const [PresortDecision.upload])
+            : _hasPresortDecision(lae, const [PresortDecision.skip]).not(),
+      )
       ..orderBy([(localAsset) => OrderingTerm.desc(localAsset.createdAt)]);
 
     if (onlyHashed) {
@@ -116,6 +163,17 @@ class BackupRepository extends DatabaseAccessor<Drift> with $BackupRepositoryMix
     }
 
     return query.map((localAsset) => localAsset.toDto()).get();
+  }
+
+  Stream<List<LocalAsset>> watchUndecided(String userId) {
+    final query = _notBackedUpQuery(userId)
+      ..where((lae) => lae.checksum.isNotNull() & _hasPresortDecision(lae, PresortDecision.values).not())
+      ..orderBy([
+        (localAsset) => OrderingTerm.asc(localAsset.createdAt),
+        (localAsset) => OrderingTerm.asc(localAsset.id),
+      ]);
+
+    return query.map((localAsset) => localAsset.toDto()).watch();
   }
 
   Future<bool> markIfUnsupported(String assetId, String extension) async {

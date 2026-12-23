@@ -75,8 +75,15 @@ class BackupNotifier extends StateNotifier<BackupState> {
   final BackgroundUploadService _backgroundUploadService;
   final UploadSpeedManager _uploadSpeedManager;
   Completer<void>? _cancelToken;
+  Completer<void>? _activeRun;
 
   final _logger = Logger("BackupNotifier");
+
+  Future<void> waitUntilIdle() async {
+    while (_activeRun != null) {
+      await _activeRun!.future;
+    }
+  }
 
   /// Remove upload item from state
   void _removeUploadItem(String taskId) {
@@ -134,6 +141,19 @@ class BackupNotifier extends StateNotifier<BackupState> {
     final cancelToken = Completer<void>();
     _cancelToken = cancelToken;
 
+    final run = Completer<void>();
+    _activeRun = run;
+    try {
+      await _runForegroundBackup(userId, cancelToken);
+    } finally {
+      if (identical(_activeRun, run)) {
+        _activeRun = null;
+      }
+      run.complete();
+    }
+  }
+
+  Future<void> _runForegroundBackup(String userId, Completer<void> cancelToken) async {
     // TODO: Once the tmp cleanup is fixed, revert this and handle it differently.
     // Since we clean up tmp files whenever a foreground upload starts, we need to cancel ongoing background uploads.
     if (CurrentPlatform.isIOS) {

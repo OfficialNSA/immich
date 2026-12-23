@@ -1,0 +1,1 @@
+enum PresortDecision { upload, skip }

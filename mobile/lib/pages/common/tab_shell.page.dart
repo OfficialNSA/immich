@@ -13,6 +13,7 @@ import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/search/search_input_focus.provider.dart';
 import 'package:immich_mobile/providers/tab.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
@@ -30,6 +31,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
   Widget build(BuildContext context) {
     final isScreenLandscape = context.orientation == Orientation.landscape;
     final isReadonlyModeEnabled = ref.watch(readonlyModeProvider);
+    final isPresortEnabled = ref.watch(appConfigProvider.select((config) => config.backup.presort));
 
     final navigationDestinations = [
       NavigationDestination(
@@ -55,6 +57,13 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
         selectedIcon: Icon(Icons.space_dashboard_rounded, color: context.primaryColor),
         enabled: !isReadonlyModeEnabled,
       ),
+      if (isPresortEnabled)
+        NavigationDestination(
+          label: context.t.swipe,
+          icon: const Icon(Icons.swipe_outlined),
+          selectedIcon: Icon(Icons.swipe_rounded, color: context.primaryColor),
+          enabled: !isReadonlyModeEnabled,
+        ),
     ];
 
     Widget navigationRail(TabsRouter tabsRouter) {
@@ -77,7 +86,13 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
     }
 
     return AutoTabsRouter(
-      routes: const [MainTimelineRoute(), SearchRoute(), AlbumsRoute(), LibraryRoute()],
+      routes: [
+        const MainTimelineRoute(),
+        const SearchRoute(),
+        const AlbumsRoute(),
+        const LibraryRoute(),
+        if (isPresortEnabled) const SwipeRoute(),
+      ],
       duration: const Duration(milliseconds: 600),
       transitionBuilder: (context, child, animation) => FadeTransition(opacity: animation, child: child),
       builder: (context, child) {

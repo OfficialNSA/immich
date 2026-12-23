@@ -1,6 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/dao/presort.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
+import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/presort.model.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -284,6 +288,104 @@ void main() {
 
       expect(await sut.getAllCounts(userId), (total: 3, remainder: 2, processing: 0));
       expect((await sut.getCandidates(userId)).map((asset) => asset.id), unorderedEquals([photo.id, scan.id]));
+    });
+  });
+
+  group('presorting', () {
+    late String userId;
+    late String albumId;
+    late PresortRepository presort;
+
+    setUp(() async {
+      userId = (await ctx.newUser()).id;
+      albumId = (await ctx.newLocalAlbum(backupSelection: BackupSelection.selected)).id;
+      presort = PresortRepository(ctx.db);
+      await SettingsRepository.instance.write(SettingsKey.backupPresort, true);
+      addTearDown(() => SettingsRepository.instance.clear([SettingsKey.backupPresort]));
+    });
+
+    Future<LocalAsset> newAlbumAsset({String? checksum, Option<String>? checksumOption, DateTime? createdAt}) async {
+      final asset = await ctx.newLocalAsset(checksum: checksum, checksumOption: checksumOption, createdAt: createdAt);
+      await ctx.newLocalAlbumAsset(albumId: albumId, assetId: asset.id);
+      return asset.toDto();
+    }
+
+    Future<List<String>> candidateIds() async => (await sut.getCandidates(userId)).map((asset) => asset.id).toList();
+    Future<List<String>> undecidedIds() async =>
+        (await sut.watchUndecided(userId).first).map((asset) => asset.id).toList();
+
+    test('keeps backing up known assets and holds back the ones that appear later', () async {
+      final known = await newAlbumAsset();
+      final unhashed = await newAlbumAsset(checksumOption: const Option.none());
+      await presort.approveKnownAssets();
+      final added = await newAlbumAsset();
+
+      expect(await candidateIds(), [known.id]);
+      expect(
+        (await sut.getCandidates(userId, onlyHashed: false)).map((asset) => asset.id),
+        unorderedEquals([known.id, unhashed.id]),
+      );
+      expect(await undecidedIds(), [added.id]);
+      expect(await sut.getAllCounts(userId), (total: 2, remainder: 2, processing: 1));
+    });
+
+    test('backs up an approved asset and never a skipped one', () async {
+      final approved = await newAlbumAsset();
+      final skipped = await newAlbumAsset();
+      await presort.decide(approved, PresortDecision.upload);
+      await presort.decide(skipped, PresortDecision.skip);
+
+      expect(await candidateIds(), [approved.id]);
+      expect(await undecidedIds(), isEmpty);
+      expect(await sut.getAllCounts(userId), (total: 1, remainder: 1, processing: 0));
+    });
+
+    test('turning presorting off releases undecided assets but not skipped ones', () async {
+      final undecided = await newAlbumAsset();
+      final skipped = await newAlbumAsset();
+      await presort.decide(skipped, PresortDecision.skip);
+      await SettingsRepository.instance.write(SettingsKey.backupPresort, false);
+
+      expect(await candidateIds(), [undecided.id]);
+      expect(await sut.getAllCounts(userId), (total: 1, remainder: 1, processing: 0));
+    });
+
+    test('turning presorting on again keeps earlier decisions', () async {
+      final skipped = await newAlbumAsset();
+      await presort.decide(skipped, PresortDecision.skip);
+      await presort.approveKnownAssets();
+
+      expect(await candidateIds(), isEmpty);
+      expect(await undecidedIds(), isEmpty);
+    });
+
+    test('clearing a decision brings the asset back', () async {
+      final asset = await newAlbumAsset();
+      await presort.decide(asset, PresortDecision.skip);
+      await presort.clearDecision(asset.id);
+
+      expect(await undecidedIds(), [asset.id]);
+    });
+
+    test('asks again when the content behind an asset id changed', () async {
+      final asset = await newAlbumAsset(checksum: 'before');
+      await presort.decide(asset, PresortDecision.skip);
+      await ctx.db.managers.localAssetEntity
+          .filter((row) => row.id.equals(asset.id))
+          .update((row) => row(checksum: const Value('after')));
+
+      expect(await undecidedIds(), [asset.id]);
+    });
+
+    test('lists undecided assets oldest first without hashing or uploaded ones', () async {
+      final newer = await newAlbumAsset(createdAt: DateTime(2024, 3, 1));
+      final older = await newAlbumAsset(createdAt: DateTime(2024, 1, 1));
+      await newAlbumAsset(checksumOption: const Option.none());
+      final remote = await ctx.newRemoteAsset(ownerId: userId);
+      await newAlbumAsset(checksum: remote.checksum);
+      await ctx.newLocalAsset();
+
+      expect(await undecidedIds(), [older.id, newer.id]);
     });
   });
 }

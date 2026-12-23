@@ -8,6 +8,7 @@ import 'package:drift_sqlite_async/drift_sqlite_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:immich_mobile/data/db/main/dao/ocr.dart';
 import 'package:immich_mobile/data/db/main/dao/person.dart';
+import 'package:immich_mobile/data/db/main/dao/presort.dart';
 import 'package:immich_mobile/data/db/main/dao/user_metadata.dart';
 import 'package:immich_mobile/data/db/main/database.drift.dart';
 import 'package:immich_mobile/data/db/main/database.steps.dart';
@@ -19,6 +20,7 @@ import 'package:immich_mobile/data/db/main/table/local/album.dart';
 import 'package:immich_mobile/data/db/main/table/local/album_asset.dart';
 import 'package:immich_mobile/data/db/main/table/local/asset.dart';
 import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/presort_decision.dart';
 import 'package:immich_mobile/data/db/main/table/local/trashed_asset.dart';
 import 'package:immich_mobile/data/db/main/table/local/trashed_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/memory/asset.dart';
@@ -85,6 +87,7 @@ import 'package:sqlite_async/sqlite_async.dart';
     AssetEditEntity,
     SettingsEntity,
     AssetOcrEntity,
+    PresortDecisionEntity,
   ],
   include: {'package:immich_mobile/data/db/main/query/merged_asset.drift'},
   daos: [
@@ -97,6 +100,7 @@ import 'package:sqlite_async/sqlite_async.dart';
     OcrRepository,
     PartnerRepository,
     PeopleDatabaseRepository,
+    PresortRepository,
     RemoteAlbumRepository,
     RemoteAssetRepository,
     RemoteExifRepository,
@@ -160,7 +164,7 @@ class Drift extends $Drift {
   }
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -385,6 +389,9 @@ class Drift extends $Drift {
               },
               from36To37: (m, v37) async {
                 await m.addColumn(v37.remoteAlbumEntity, v37.remoteAlbumEntity.isPinned);
+              },
+              from37To38: (m, v38) async {
+                await m.createTable(v38.presortDecisionEntity);
               },
             ),
           );
