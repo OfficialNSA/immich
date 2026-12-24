@@ -518,6 +518,107 @@ describe(DuplicateService.name, () => {
     // is thoroughly unit tested.
   });
 
+  describe('restore', () => {
+    it('should return the state of the kept asset before the merge', async () => {
+      const [keptAlbumId, addedAlbumId] = [newUuid(), newUuid()];
+      const [keptTag, addedTag] = [
+        { id: 'tag-1', value: 'Work' },
+        { id: 'tag-2', value: 'Travel' },
+      ];
+      const keep = AssetFactory.from({ isFavorite: false }).exif({ description: 'Beach', rating: null }).build();
+      const trash = AssetFactory.from({ isFavorite: true }).exif({ description: 'Sunset', rating: 4 }).build();
+      mocks.access.duplicate.checkOwnerAccess.mockResolvedValue(new Set(['group-1']));
+      mocks.access.asset.checkOwnerAccess.mockImplementation((_, ids) => Promise.resolve(ids));
+      mocks.access.album.checkOwnerAccess.mockImplementation((_, ids) => Promise.resolve(ids));
+      mocks.access.tag.checkOwnerAccess.mockImplementation((_, ids) => Promise.resolve(ids));
+      mocks.album.getUserIds.mockResolvedValue([]);
+      mocks.album.getByAssetIds.mockResolvedValue(
+        new Map([
+          [keep.id, [keptAlbumId]],
+          [trash.id, [keptAlbumId, addedAlbumId]],
+        ]),
+      );
+      mocks.duplicateRepository.get.mockResolvedValue({
+        duplicateId: 'group-1',
+        assets: [
+          { ...keep, tags: [keptTag] },
+          { ...trash, tags: [keptTag, addedTag] },
+        ] as unknown as MapAsset[],
+      });
+
+      const [{ keptAsset }] = await sut.resolve(authStub.admin, {
+        groups: [{ duplicateId: 'group-1', keepAssetIds: [keep.id], trashAssetIds: [trash.id] }],
+      });
+
+      expect(keptAsset).toMatchObject({
+        id: keep.id,
+        isFavorite: false,
+        visibility: keep.visibility,
+        description: 'Beach',
+        rating: null,
+        addedAlbumIds: [addedAlbumId],
+        addedTagIds: [addedTag.id],
+      });
+    });
+
+    it('should undo the merge without moving files and bring the group back', async () => {
+      const auth = AuthFactory.create();
+      const [keptId, trashedId, albumId, tagId, duplicateId] = Array.from({ length: 5 }, () => newUuid());
+      mocks.access.asset.checkOwnerAccess.mockImplementation((_, ids) => Promise.resolve(ids));
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([albumId]));
+      mocks.access.tag.checkOwnerAccess.mockResolvedValue(new Set([tagId]));
+      mocks.album.getUserIds.mockResolvedValue([auth.user.id]);
+      mocks.asset.getForUpdateTags.mockResolvedValue({ tags: [{ value: 'Work' }] });
+      mocks.trash.restoreAll.mockResolvedValue(1);
+
+      await sut.restore(auth, {
+        groups: [
+          {
+            duplicateId,
+            assetIds: [keptId, trashedId],
+            keptAsset: {
+              id: keptId,
+              isFavorite: false,
+              visibility: AssetVisibility.Timeline,
+              description: '',
+              rating: null,
+              addedAlbumIds: [albumId],
+              addedTagIds: [tagId],
+            },
+          },
+        ],
+      });
+
+      expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(albumId, [keptId]);
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+      expect(mocks.tag.deleteAssetIds).toHaveBeenCalledWith([tagId], [keptId]);
+      expect(mocks.asset.updateAllExif).toHaveBeenCalledWith([keptId], {
+        description: '',
+        rating: null,
+        tags: ['Work'],
+      });
+      expect(mocks.asset.updateAll.mock.calls).toEqual([
+        [[keptId], { isFavorite: false, visibility: AssetVisibility.Timeline }],
+        [[keptId, trashedId], { duplicateId }],
+      ]);
+      expect(mocks.trash.restoreAll).toHaveBeenCalledWith([keptId, trashedId]);
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetRestoreAll', {
+        assetIds: [keptId, trashedId],
+        userId: auth.user.id,
+      });
+    });
+
+    it('should not touch assets of other users', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+
+      await expect(
+        sut.restore(AuthFactory.create(), { groups: [{ duplicateId: newUuid(), assetIds: [newUuid()] }] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.trash.restoreAll).not.toHaveBeenCalled();
+      expect(mocks.asset.updateAll).not.toHaveBeenCalled();
+    });
+  });
+
   describe('handleSearchDuplicates', () => {
     beforeEach(() => {
       mocks.systemMetadata.get.mockResolvedValue({

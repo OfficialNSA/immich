@@ -11,13 +11,14 @@
     getAssetDuplicatesQuery,
     removeDuplicateGroups,
     resolveDuplicatesMutation,
+    restoreDuplicatesMutation,
   } from '#lib/queries/duplicate.query.ts';
-  import { createStackMutation } from '#lib/queries/stack.query.ts';
+  import { createStackMutation, deleteStacksMutation } from '#lib/queries/stack.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
-  import { Button, HStack, IconButton, Text, modalManager, toastManager } from '@immich/ui';
+  import type { DuplicateResolveGroupDto, DuplicateResponseDto, DuplicateRestoreGroupDto } from '@immich/sdk';
+  import { Button, HStack, IconButton, Text, modalManager, shortcuts, toastManager } from '@immich/ui';
   import {
     mdiCheckOutline,
     mdiChevronLeft,
@@ -28,6 +29,7 @@
     mdiPageFirst,
     mdiPageLast,
     mdiTrashCanOutline,
+    mdiUndo,
   } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -39,7 +41,8 @@
   import DuplicatePreload from './DuplicatePreload.svelte';
   import DuplicatesCompareControl from './DuplicatesCompareControl.svelte';
   import DuplicatesList from './DuplicatesList.svelte';
-  import { DuplicateReview, type DuplicateStackGroup } from './duplicate-review.svelte.ts';
+  import { DuplicateReview, type DuplicateActionResult, type DuplicateStackGroup } from './duplicate-review.svelte.ts';
+  import { toPressShortcut } from './duplicate-shortcut.ts';
 
   const queries = {
     config: createPreloadedQuery(getUserConfigQuery),
@@ -73,7 +76,9 @@
       { key: ['a'], action: $t('trash_all') },
       { key: ['s'], action: $t('keep_all') },
       { key: ['d'], action: $t('stack_duplicates') },
+      { key: ['q'], action: $t('open_preselected_photo') },
       ...(isSmartSearchEnabled ? [{ key: ['w'], action: $t('view_similar_photos') }] : []),
+      { key: ['e'], action: $t('undo_last') },
     ],
   });
 
@@ -106,7 +111,12 @@
     duplicates.find(({ assets }) => assets.some(({ id }) => id === assetViewerManager.asset?.id))?.assets ?? [],
   );
 
-  onDestroy(() => assetViewerManager.showAssetViewer(false));
+  let isDestroyed = false;
+
+  onDestroy(() => {
+    isDestroyed = true;
+    assetViewerManager.showAssetViewer(false);
+  });
 
   const deletedNotification = (trashedCount: number) => {
     if (!trashedCount) {
@@ -122,40 +132,90 @@
   const countTrashed = (groups: DuplicateResolveGroupDto[]) =>
     groups.reduce((sum, { trashAssetIds }) => sum + trashAssetIds.length, 0);
 
-  const resolveGroups = async (groups: DuplicateResolveGroupDto[]) => {
+  const restoreGroups = async (groups: DuplicateRestoreGroupDto[]) => {
+    let isRestored = false;
+    await executeMutation(restoreDuplicatesMutation, [{ duplicateRestoreDto: { groups } }], {
+      onSuccess: () => {
+        isRestored = true;
+      },
+    });
+    return isRestored;
+  };
+
+  const unstack = async (ids: string[]) => {
+    let isUnstacked = false;
+    await executeMutation(deleteStacksMutation, [{ bulkIdsDto: { ids } }], {
+      onSuccess: () => {
+        isUnstacked = true;
+      },
+    });
+    return isUnstacked;
+  };
+
+  const resolveGroups = async (groups: DuplicateResolveGroupDto[]): Promise<DuplicateActionResult> => {
     const results = await executeMutation(resolveDuplicatesMutation, [{ duplicateResolveDto: { groups } }]);
     const failure = results?.find(({ success }) => !success);
     if (failure) {
       handleError(new Error(failure.errorMessage ?? failure.error), $t('errors.unable_to_resolve_duplicate'));
     }
-    return results?.filter(({ success }) => success).map(({ id }) => id) ?? [];
+
+    const resolved = new Map(results?.filter(({ success }) => success).map(({ id, keptAsset }) => [id, keptAsset]));
+    const resolvedGroups = groups.filter(({ duplicateId }) => resolved.has(duplicateId));
+    const ids = resolvedGroups.map(({ duplicateId }) => duplicateId);
+    const isPermanent = !config.trash.enabled && countTrashed(resolvedGroups) > 0;
+    if (ids.length === 0 || isPermanent) {
+      return { ids };
+    }
+
+    const restorableGroups = resolvedGroups.map(({ duplicateId, keepAssetIds, trashAssetIds }) => ({
+      duplicateId,
+      assetIds: [...keepAssetIds, ...trashAssetIds],
+      keptAsset: resolved.get(duplicateId),
+    }));
+    return { ids, undo: () => restoreGroups(restorableGroups) };
   };
 
   const keepGroupsMutation = () => deleteDuplicatesMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } });
 
-  const keepGroups = async (ids: string[], mutation = keepGroupsMutation) => {
+  const keepGroups = async (
+    groups: DuplicateResponseDto[],
+    mutation = keepGroupsMutation,
+  ): Promise<DuplicateActionResult> => {
+    const ids = groups.map(({ duplicateId }) => duplicateId);
     let isKept = false;
     await executeMutation(mutation, [{ bulkIdsDto: { ids } }], {
       onSuccess: () => {
         isKept = true;
       },
     });
-    return isKept ? ids : [];
+    if (!isKept) {
+      return { ids: [] };
+    }
+
+    const restorableGroups = groups.map(({ duplicateId, assets }) => ({
+      duplicateId,
+      assetIds: assets.map(({ id }) => id),
+    }));
+    return { ids, undo: () => restoreGroups(restorableGroups) };
   };
 
-  const stackGroups = async (groups: DuplicateStackGroup[]) => {
+  const stackGroups = async (groups: DuplicateStackGroup[]): Promise<DuplicateActionResult> => {
     const stackedGroups: DuplicateStackGroup[] = [];
+    const stackIds: string[] = [];
     for (const group of groups) {
       const stack = await executeMutation(createStackMutation, [{ stackCreateDto: { assetIds: group.assetIds } }]);
-      if (stack) {
-        stackedGroups.push(group);
+      if (!stack) {
+        continue;
       }
+
+      stackedGroups.push(group);
+      stackIds.push(stack.id);
     }
     if (stackedGroups.length === 0) {
-      return [];
+      return { ids: [] };
     }
 
-    const stackedIds = stackedGroups.map(({ duplicateId }) => duplicateId);
+    const ids = stackedGroups.map(({ duplicateId }) => duplicateId);
     let isUpdated = false;
     await executeMutation(
       () => updateAssetsMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } }),
@@ -163,14 +223,22 @@
       {
         onSuccess: () => {
           isUpdated = true;
-          removeDuplicateGroups(stackedIds);
+          removeDuplicateGroups(ids);
         },
       },
     );
-    return isUpdated ? stackedIds : [];
+    if (!isUpdated) {
+      return { ids: [] };
+    }
+
+    return { ids, undo: async () => (await restoreGroups(stackedGroups)) && (await unstack(stackIds)) };
   };
 
-  const processGroups = async (ids: string[], action: () => Promise<string[]>, confirm?: ConfirmOptions) => {
+  const processGroups = async (
+    ids: string[],
+    action: () => Promise<DuplicateActionResult>,
+    confirm?: ConfirmOptions,
+  ) => {
     if (confirm) {
       isConfirming = true;
       const isConfirmed = await modalManager.showDialog(confirm);
@@ -188,9 +256,10 @@
     processGroups(
       groups.map(({ duplicateId }) => duplicateId),
       async () => {
-        const resolvedIds = new Set(await resolveGroups(groups));
+        const result = await resolveGroups(groups);
+        const resolvedIds = new Set(result.ids);
         deletedNotification(countTrashed(groups.filter(({ duplicateId }) => resolvedIds.has(duplicateId))));
-        return [...resolvedIds];
+        return result;
       },
       confirm,
     );
@@ -210,8 +279,7 @@
   const handleTrashAll = ({ duplicateId, assets }: DuplicateResponseDto) =>
     processResolvedGroup({ duplicateId, keepAssetIds: [], trashAssetIds: assets.map(({ id }) => id) });
 
-  const handleKeep = ({ duplicateId }: DuplicateResponseDto) =>
-    processGroups([duplicateId], () => keepGroups([duplicateId]));
+  const handleKeep = (group: DuplicateResponseDto) => processGroups([group.duplicateId], () => keepGroups([group]));
 
   const handleStack = (group: DuplicateResponseDto) =>
     processGroups([group.duplicateId], () => stackGroups([review.toStackGroup(group)]));
@@ -234,8 +302,9 @@
   };
 
   const handleKeepAll = () => {
-    const ids = duplicates.map(({ duplicateId }) => duplicateId);
-    return processGroups(ids, () => keepGroups(ids, deleteDuplicatesMutation), {
+    const groups = duplicates;
+    const ids = groups.map(({ duplicateId }) => duplicateId);
+    return processGroups(ids, () => keepGroups(groups, deleteDuplicatesMutation), {
       prompt: $t('bulk_keep_duplicates_confirmation', { values: { count: ids.length } }),
       confirmText: $t('confirm'),
     });
@@ -257,8 +326,9 @@
   };
 
   const handleKeepSelected = () => {
-    const ids = review.selectedGroups.map(({ duplicateId }) => duplicateId);
-    return processGroups(ids, () => keepGroups(ids), {
+    const groups = review.selectedGroups;
+    const ids = groups.map(({ duplicateId }) => duplicateId);
+    return processGroups(ids, () => keepGroups(groups), {
       prompt: $t('bulk_keep_selected_duplicates_confirmation', { values: { count: ids.length } }),
       confirmText: $t('confirm'),
     });
@@ -272,6 +342,18 @@
     );
   };
 
+  const handleUndo = async () => {
+    const restoredId = await review.undo();
+    if (!restoredId || isListView || isDestroyed) {
+      return;
+    }
+
+    const index = duplicates.findIndex(({ duplicateId }) => duplicateId === restoredId);
+    if (index !== -1 && index !== duplicatesIndex) {
+      await goto(Route.duplicatesUtility({ index }));
+    }
+  };
+
   const toggleView = () =>
     goto(isListView ? Route.duplicatesUtility({ index: duplicatesIndex }) : Route.duplicatesUtility({ view: 'list' }));
 
@@ -283,13 +365,29 @@
   let lastHref = $derived(getIndexLink(duplicates.length - 1));
 
   const areShortcutsEnabled = $derived(
-    !assetViewerManager.isViewing && !isConfirming && (isListView || !modalManager.isOpen()),
+    !assetViewerManager.isViewing && !isConfirming && !review.isUndoing && (isListView || !modalManager.isOpen()),
   );
+  const undoShortcuts = $derived(areShortcutsEnabled ? [toPressShortcut('e', () => void handleUndo())] : []);
 </script>
+
+<svelte:window {@attach shortcuts(undoShortcuts)} />
 
 <UserPageLayout title={data.meta.title + ` (${duplicates.length.toLocaleString($locale)})`} scrollbar={true}>
   {#snippet buttons()}
     <HStack gap={0}>
+      <Button
+        leadingIcon={mdiUndo}
+        onclick={() => handleUndo()}
+        disabled={!review.canUndo}
+        loading={review.isUndoing}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        title="{$t('undo_last')} (E)"
+        aria-label={$t('undo_last')}
+      >
+        <Text class="hidden md:block">{$t('undo_last')}</Text>
+      </Button>
       <Button
         leadingIcon={isListView ? mdiCompare : mdiFormatListChecks}
         onclick={() => toggleView()}

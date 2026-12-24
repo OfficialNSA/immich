@@ -1,12 +1,23 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Updateable } from 'kysely';
+import { isUndefined, omitBy } from 'lodash-es';
+import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
 import { OnJob } from 'src/decorators.js';
-import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
+import { BulkIdErrorReason, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { MapAsset, mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { DuplicateResolveDto, DuplicateResolveGroupDto, DuplicateResponseDto } from 'src/dtos/duplicate.dto.js';
+import {
+  DuplicateKeptAssetDto,
+  DuplicateResolveDto,
+  DuplicateResolveGroupDto,
+  DuplicateResolveResponseDto,
+  DuplicateResponseDto,
+  DuplicateRestoreDto,
+} from 'src/dtos/duplicate.dto.js';
 import { AssetStatus, AssetVisibility, DatabaseLock, JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
 import { AssetDuplicateResult } from 'src/repositories/search.repository.js';
 import { Resource } from 'src/resource-paths.js';
+import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { suggestDuplicateKeepAssetIds } from 'src/utils/duplicate.js';
@@ -98,7 +109,7 @@ export class DuplicateService extends BaseService {
 
     await this.requireAccess({ auth, permission: Permission.DuplicateDelete, ids: duplicateIds });
 
-    const results: BulkIdResponseDto[] = [];
+    const results: DuplicateResolveResponseDto[] = [];
 
     for (const group of dto.groups) {
       try {
@@ -116,7 +127,7 @@ export class DuplicateService extends BaseService {
     return results;
   }
 
-  private async resolveGroup(auth: AuthDto, group: DuplicateResolveGroupDto): Promise<BulkIdResponseDto> {
+  private async resolveGroup(auth: AuthDto, group: DuplicateResolveGroupDto): Promise<DuplicateResolveResponseDto> {
     const { duplicateId, keepAssetIds, trashAssetIds } = group;
 
     const duplicateGroup = await this.duplicateRepository.get(auth.user.id, duplicateId);
@@ -162,6 +173,8 @@ export class DuplicateService extends BaseService {
       }
     }
 
+    let keptAsset: DuplicateKeptAssetDto | undefined;
+
     // Only merge metadata into the keeper when exactly one asset can absorb trashed duplicates.
     if (idsToKeep.length === 1 && idsToTrash.length > 0) {
       const assetAlbumMap = await this.albumRepository.getByAssetIds(auth.user.id, [...groupAssetIds]);
@@ -170,6 +183,9 @@ export class DuplicateService extends BaseService {
         duplicateGroup.assets,
         assetAlbumMap,
       );
+
+      const keeper = duplicateGroup.assets.find(({ id }) => id === idsToKeep[0])!;
+      keptAsset = this.toKeptAsset(keeper, exifUpdate);
 
       if (mergedAlbumIds.length > 0) {
         const allowedAlbumIds = await this.checkAccess({
@@ -188,6 +204,8 @@ export class DuplicateService extends BaseService {
           await this.albumRepository.addAssetIdsToAlbums(
             [...allowedAlbumIds].flatMap((albumId) => [...allowedShareIds].map((assetId) => ({ albumId, assetId }))),
           );
+          const previousAlbumIds = new Set(assetAlbumMap.get(keeper.id));
+          keptAsset.addedAlbumIds = [...allowedAlbumIds.difference(previousAlbumIds)];
           await Promise.all(
             [...allowedAlbumIds].map(async (albumId) => {
               const userIds = await this.albumRepository.getUserIds(albumId);
@@ -208,6 +226,9 @@ export class DuplicateService extends BaseService {
           await Promise.all(
             idsToKeep.map((assetId) => this.tagRepository.replaceAssetTags(assetId, [...allowedTagIds])),
           );
+
+          const previousTagIds = new Set(keeper.tags?.map(({ id }) => id));
+          keptAsset.addedTagIds = [...allowedTagIds.difference(previousTagIds)];
 
           await this.assetRepository.updateAllExif(idsToKeep, { tags: mergedTagValues });
           this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.tags()] });
@@ -247,7 +268,99 @@ export class DuplicateService extends BaseService {
       });
     }
 
-    return { id: duplicateId, success: true };
+    return { id: duplicateId, success: true, keptAsset };
+  }
+
+  async restore(auth: AuthDto, { groups }: DuplicateRestoreDto): Promise<void> {
+    const assetIds = groups.flatMap(({ assetIds }) => assetIds);
+    await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: assetIds });
+    await this.requireAccess({ auth, permission: Permission.AssetDelete, ids: assetIds });
+
+    if (groups.some(({ assetIds, keptAsset }) => keptAsset && !assetIds.includes(keptAsset.id))) {
+      throw new BadRequestException('The kept asset must be part of the group');
+    }
+
+    for (const { keptAsset } of groups) {
+      if (keptAsset) {
+        await this.restoreKeptAsset(auth, keptAsset);
+      }
+    }
+
+    if (groups.some(({ keptAsset }) => keptAsset && keptAsset.addedAlbumIds.length > 0)) {
+      await this.albumRepository.updateThumbnails();
+    }
+
+    const restoredCount = await this.trashRepository.restoreAll(assetIds);
+    if (restoredCount > 0) {
+      await this.eventRepository.emit('AssetRestoreAll', { assetIds, userId: auth.user.id });
+    }
+
+    for (const { duplicateId, assetIds } of groups) {
+      await this.assetRepository.updateAll(assetIds, { duplicateId });
+    }
+
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.duplicates(), Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+    });
+  }
+
+  private toKeptAsset(
+    { id, isFavorite, visibility, exifInfo }: MapAsset,
+    exifUpdate: ResolveRequest['exifUpdate'],
+  ): DuplicateKeptAssetDto {
+    return {
+      id,
+      isFavorite,
+      visibility,
+      ...('description' in exifUpdate && { description: exifInfo?.description ?? '' }),
+      ...('rating' in exifUpdate && { rating: exifInfo?.rating ?? null }),
+      ...('latitude' in exifUpdate && {
+        latitude: exifInfo?.latitude ?? null,
+        longitude: exifInfo?.longitude ?? null,
+      }),
+      addedAlbumIds: [],
+      addedTagIds: [],
+    };
+  }
+
+  private async restoreKeptAsset(
+    auth: AuthDto,
+    {
+      id,
+      isFavorite,
+      visibility,
+      description,
+      rating,
+      latitude,
+      longitude,
+      addedAlbumIds,
+      addedTagIds,
+    }: DuplicateKeptAssetDto,
+  ) {
+    const albumIds = await this.checkAccess({ auth, permission: Permission.AlbumAssetCreate, ids: addedAlbumIds });
+    for (const albumId of albumIds) {
+      await this.albumRepository.removeAssetIds(albumId, [id]);
+      const userIds = await this.albumRepository.getUserIds(albumId);
+      this.resourceRepository.send({ userIds, changed: [Resource.album({ id: albumId })] });
+    }
+
+    const exif: Updateable<AssetExifTable> = omitBy({ description, rating, latitude, longitude }, isUndefined);
+
+    const tagIds = await this.checkAccess({ auth, permission: Permission.TagAsset, ids: addedTagIds });
+    if (tagIds.size > 0) {
+      await this.tagRepository.deleteAssetIds([...tagIds], [id]);
+      const { tags } = await this.assetRepository.getForUpdateTags(id);
+      exif.tags = tags.map(({ value }) => value);
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.tags()] });
+    }
+
+    if (Object.keys(exif).length > 0) {
+      await this.assetRepository.updateAllExif([id], exif);
+      await this.jobRepository.queueAll([{ name: JobName.SidecarWrite, data: { id } }]);
+    }
+
+    await this.assetRepository.updateAll([id], { isFavorite, visibility });
   }
 
   private getSyncMergeResult(assets: MapAsset[], assetAlbumMap: Map<string, string[]> = new Map()): ResolveRequest {

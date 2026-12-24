@@ -224,6 +224,7 @@ export const createApp = () => {
       compareViewButton: button('duplicates_view_compare'),
       listViewButton: button('duplicates_view_list'),
       keyboardShortcutsButton: button('show_keyboard_shortcuts'),
+      undoButton: button('undo_last'),
       dialog: page.getByRole('dialog'),
       dialogKeepToggle: (index: number) =>
         page.getByRole('dialog').getByRole('button', { name: 'keep', exact: true }).nth(index),

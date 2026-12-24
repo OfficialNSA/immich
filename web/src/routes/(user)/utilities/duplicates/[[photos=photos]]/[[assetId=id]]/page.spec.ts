@@ -2,6 +2,7 @@ import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { AssetVisibility } from '@immich/sdk';
 import { expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
@@ -475,8 +476,111 @@ test('a held key, a removed shortcut and a key behind a dialog trash nothing', a
   await expect.element(app.duplicates.dialog).toBeVisible();
   await userEvent.keyboard('a');
   await settle();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(app.duplicates.dialog).not.toBeInTheDocument();
 
   await expect.element(app.duplicates.groupPosition(1, 3)).toBeInTheDocument();
   expect(api.resolveDuplicates).not.toHaveBeenCalled();
   expect(api.createStack).not.toHaveBeenCalled();
+});
+
+test('e takes back one action after the other and shows the group again', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = addGroups(data, 4);
+  const assetIds = groups.map((assets) => assets.map(({ id }) => id));
+  const ids = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  const keptAsset = {
+    id: assetIds[0][1],
+    isFavorite: false,
+    visibility: AssetVisibility.Timeline,
+    addedAlbumIds: [],
+    addedTagIds: [],
+  };
+  api.on({ resolveDuplicates: ({ body }) => ({ json: [{ ...data.resolveDuplicates(body)[0], keptAsset }] }) });
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  await app.duplicates.keepToggle(0).click();
+  await app.duplicates.keepToggle(1).click();
+  await app.duplicates.trashButton.click();
+  await expect.element(app.duplicates.groupPosition(1, 3)).toBeVisible();
+  await userEvent.keyboard('s');
+  await expect.element(app.duplicates.groupPosition(1, 2)).toBeVisible();
+  await userEvent.keyboard('d');
+  await expect.element(app.duplicates.groupPosition(1, 1)).toBeVisible();
+
+  for (const [remaining, index] of [
+    [2, 2],
+    [3, 1],
+    [4, 0],
+  ]) {
+    await userEvent.keyboard('e');
+    await expect.element(app.duplicates.groupPosition(1, remaining)).toBeVisible();
+    await expect.element(page.getByText(groups[index][0].originalFileName).first()).toBeInTheDocument();
+  }
+  await settle();
+
+  expect(api.createStack).toHaveBeenCalled();
+  expect(api.updateAssets).toHaveBeenCalled();
+  expect(api.deleteDuplicates).toHaveBeenCalled();
+  expect(api.resolveDuplicates).toHaveBeenCalled();
+  expect(api.deleteStacks).toHaveBeenCalled();
+  expect(api.restoreDuplicates).toHaveBeenCalled();
+  expect(api.restoreDuplicates.calls.map(({ body }) => body)).toEqual([
+    { groups: [{ duplicateId: ids[2], assetIds: assetIds[2] }] },
+    { groups: [{ duplicateId: ids[1], assetIds: assetIds[1] }] },
+    { groups: [{ duplicateId: ids[0], assetIds: assetIds[0].toReversed(), keptAsset }] },
+  ]);
+  await expect.element(app.duplicates.keepToggle(1)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a failed undo can be repeated', async ({ data, router, render, settle, api, logger, app }) => {
+  addGroups(data, 2);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+  await userEvent.keyboard('s');
+  await settle();
+  expect(api.deleteDuplicates).toHaveBeenCalled();
+
+  api.on({ restoreDuplicates: () => ({ status: 500, json: { message: 'Unable to restore', statusCode: 500 } }) });
+  await app.duplicates.undoButton.click();
+  await settle();
+  expect(logger.error).toHaveBeenCalledWith(/handleError/);
+  await expect.element(app.duplicates.groupPosition(1, 1)).toBeVisible();
+
+  api.on({
+    restoreDuplicates: ({ body }) => {
+      data.restoreDuplicates(body);
+      return { status: 204 };
+    },
+  });
+  await app.duplicates.undoButton.click();
+  await settle();
+  expect(api.restoreDuplicates).toHaveBeenCalled();
+  expect(api.restoreDuplicates.calls).toHaveLength(2);
+  await expect.element(app.duplicates.groupPosition(1, 2)).toBeVisible();
+});
+
+test('a permanent deletion cannot be undone', async ({ data, router, render, settle, api, app }) => {
+  data.userConfig.trash.enabled = false;
+  addGroups(data, 3);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  await userEvent.keyboard('s');
+  await settle();
+  await expect.element(app.duplicates.undoButton).toBeEnabled();
+  await userEvent.keyboard('a');
+  await app.duplicates.dialog.getByRole('button', { name: 'permanently_delete', exact: true }).click();
+  await settle();
+
+  expect(api.deleteDuplicates).toHaveBeenCalled();
+  expect(api.resolveDuplicates).toHaveBeenCalled();
+  await expect.element(app.duplicates.undoButton).toBeDisabled();
 });

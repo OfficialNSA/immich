@@ -58,13 +58,13 @@
       <img
         src={getAssetMediaUrl({ id: asset.id })}
         alt={$getAltText(toTimelineAsset(asset))}
-        class="h-60 w-full object-cover"
+        class="h-80 w-full bg-gray-200 object-contain dark:bg-gray-900"
         draggable="false"
       />
 
       <!-- FAVORITE ICON -->
       {#if asset.isFavorite}
-        <div class="absolute inset-s-2 bottom-2">
+        <div class="absolute inset-s-2 bottom-2 rounded-full bg-black/35 p-1">
           <Icon icon={mdiHeart} size="24" class="text-white" />
         </div>
       {/if}

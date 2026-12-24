@@ -10,11 +10,12 @@
   } from '#lib/utils/duplicate-utils.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import type { AssetResponseDto, DuplicateResponseDto } from '@immich/sdk';
-  import { Button, Icon, shortcuts, type ShortcutOptions } from '@immich/ui';
+  import { Button, Icon, shortcuts } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import DuplicateAsset from './DuplicateAsset.svelte';
   import type { DuplicateReview } from './duplicate-review.svelte.ts';
+  import { toPressShortcut } from './duplicate-shortcut.ts';
 
   interface Props {
     group: DuplicateResponseDto;
@@ -44,6 +45,7 @@
   const selectedAssetIds = $derived(new Set(review.getKeepAssetIds(group)));
   const trashCount = $derived(assets.length - selectedAssetIds.size);
   const canStack = $derived(selectedAssetIds.size === 1);
+  const preselectedAsset = $derived(assets.find(({ id }) => selectedAssetIds.has(id)) ?? assets[0]);
 
   const InitialVisibleCount = 5;
 
@@ -67,26 +69,21 @@
     await navigate({ targetRoute: 'current', assetId: asset.id });
   };
 
-  const toShortcut = (key: string, action: () => void): ShortcutOptions => ({
-    shortcut: { key },
-    onShortcut: ({ repeat }) => {
-      if (!repeat) {
-        action();
-      }
-    },
-  });
-
   const shortcutList = $derived.by(() => {
     if (!areShortcutsEnabled) {
       return [];
     }
 
-    const options = [toShortcut('a', onTrashAll), toShortcut('s', onKeepAll)];
+    const options = [
+      toPressShortcut('a', onTrashAll),
+      toPressShortcut('s', onKeepAll),
+      toPressShortcut('q', () => void onViewAsset(preselectedAsset)),
+    ];
     if (canStack) {
-      options.push(toShortcut('d', onStack));
+      options.push(toPressShortcut('d', onStack));
     }
     if (onViewSimilar) {
-      options.push(toShortcut('w', onViewSimilar));
+      options.push(toPressShortcut('w', onViewSimilar));
     }
     return options;
   });

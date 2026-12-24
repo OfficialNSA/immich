@@ -7593,7 +7593,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BulkIdResponseDto"
+                    "$ref": "#/components/schemas/DuplicateResolveResponseDto"
                   },
                   "type": "array"
                 }
@@ -7625,6 +7625,55 @@
           {
             "state": "Alpha",
             "version": "v3.0.0"
+          }
+        ],
+        "x-immich-permission": "duplicate.delete",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/duplicates/restore": {
+      "post": {
+        "description": "Bring back resolved duplicate groups by restoring their trashed assets and undoing the metadata merge of the kept asset.",
+        "operationId": "restoreDuplicates",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateRestoreDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Restore duplicate groups",
+        "tags": [
+          "Duplicates"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "duplicate.delete",
@@ -25437,6 +25486,82 @@
         },
         "type": "object"
       },
+      "DuplicateKeptAssetDto": {
+        "properties": {
+          "addedAlbumIds": {
+            "description": "Albums the asset was added to by the merge",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "addedTagIds": {
+            "description": "Tags the asset was given by the merge",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": {
+            "description": "Description before the merge, if it was merged",
+            "type": "string"
+          },
+          "id": {
+            "description": "Kept asset ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isFavorite": {
+            "description": "Favorite status before the merge",
+            "type": "boolean"
+          },
+          "latitude": {
+            "description": "Latitude before the merge, if it was merged",
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "description": "Longitude before the merge, if it was merged",
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rating": {
+            "description": "Rating before the merge, if it was merged",
+            "maximum": 5,
+            "minimum": -1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/AssetVisibility"
+          }
+        },
+        "required": [
+          "addedAlbumIds",
+          "addedTagIds",
+          "id",
+          "isFavorite",
+          "visibility"
+        ],
+        "type": "object"
+      },
       "DuplicateResolveDto": {
         "properties": {
           "groups": {
@@ -25486,6 +25611,34 @@
         ],
         "type": "object"
       },
+      "DuplicateResolveResponseDto": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/BulkIdErrorReason"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "id": {
+            "description": "ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "keptAsset": {
+            "$ref": "#/components/schemas/DuplicateKeptAssetDto"
+          },
+          "success": {
+            "description": "Whether operation succeeded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "success"
+        ],
+        "type": "object"
+      },
       "DuplicateResponseDto": {
         "properties": {
           "assets": {
@@ -25515,6 +25668,49 @@
           "assets",
           "duplicateId",
           "suggestedKeepAssetIds"
+        ],
+        "type": "object"
+      },
+      "DuplicateRestoreDto": {
+        "properties": {
+          "groups": {
+            "description": "List of duplicate groups to restore",
+            "items": {
+              "$ref": "#/components/schemas/DuplicateRestoreGroupDto"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "type": "object"
+      },
+      "DuplicateRestoreGroupDto": {
+        "properties": {
+          "assetIds": {
+            "description": "All asset IDs of the group",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "duplicateId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "keptAsset": {
+            "$ref": "#/components/schemas/DuplicateKeptAssetDto"
+          }
+        },
+        "required": [
+          "assetIds",
+          "duplicateId"
         ],
         "type": "object"
       },

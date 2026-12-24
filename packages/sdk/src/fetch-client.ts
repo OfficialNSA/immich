@@ -1905,6 +1905,44 @@ export type DuplicateResolveDto = {
     /** List of duplicate groups to resolve */
     groups: DuplicateResolveGroupDto[];
 };
+export type DuplicateKeptAssetDto = {
+    /** Albums the asset was added to by the merge */
+    addedAlbumIds: string[];
+    /** Tags the asset was given by the merge */
+    addedTagIds: string[];
+    /** Description before the merge, if it was merged */
+    description?: string;
+    /** Kept asset ID */
+    id: string;
+    /** Favorite status before the merge */
+    isFavorite: boolean;
+    /** Latitude before the merge, if it was merged */
+    latitude?: number | null;
+    /** Longitude before the merge, if it was merged */
+    longitude?: number | null;
+    /** Rating before the merge, if it was merged */
+    rating?: number | null;
+    visibility: AssetVisibility;
+};
+export type DuplicateResolveResponseDto = {
+    error?: BulkIdErrorReason;
+    errorMessage?: string;
+    /** ID */
+    id: string;
+    keptAsset?: DuplicateKeptAssetDto;
+    /** Whether operation succeeded */
+    success: boolean;
+};
+export type DuplicateRestoreGroupDto = {
+    /** All asset IDs of the group */
+    assetIds: string[];
+    duplicateId: string;
+    keptAsset?: DuplicateKeptAssetDto;
+};
+export type DuplicateRestoreDto = {
+    /** List of duplicate groups to restore */
+    groups: DuplicateRestoreGroupDto[];
+};
 export type AssetFaceResponseDto = {
     /** Bounding box X1 coordinate */
     boundingBoxX1: number;
@@ -6210,11 +6248,23 @@ export function resolveDuplicates({ duplicateResolveDto }: {
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
-        data: BulkIdResponseDto[];
+        data: DuplicateResolveResponseDto[];
     }>("/duplicates/resolve", oazapfts.json({
         ...opts,
         method: "POST",
         body: duplicateResolveDto
+    })));
+}
+/**
+ * Restore duplicate groups
+ */
+export function restoreDuplicates({ duplicateRestoreDto }: {
+    duplicateRestoreDto: DuplicateRestoreDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/duplicates/restore", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: duplicateRestoreDto
     })));
 }
 /**

@@ -35,6 +35,7 @@ import {
   type DownloadInfoDto,
   type DuplicateResolveDto,
   type DuplicateResponseDto,
+  type DuplicateRestoreDto,
   type ExifResponseDto,
   type IntegrityReport,
   type IntegrityReportResponseDto,
@@ -855,6 +856,14 @@ export class MockData {
       this.deleteAssets(trashAssetIds);
     }
     return groups.map(({ duplicateId }) => ({ id: duplicateId, success: true }));
+  }
+
+  restoreDuplicates({ groups }: DuplicateRestoreDto) {
+    for (const { duplicateId, assetIds } of groups) {
+      this.restoreAssets(assetIds);
+      this.updateAssets({ ids: assetIds, duplicateId });
+    }
+    return this;
   }
 
   deleteDuplicates(duplicateIds: string[]) {

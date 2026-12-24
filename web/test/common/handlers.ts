@@ -242,6 +242,10 @@ export const createHandlers = (data: MockData): Handlers => {
     }),
     getAssetDuplicates: () => ({ json: data.duplicateList() }),
     resolveDuplicates: ({ body }) => ({ json: data.resolveDuplicates(body) }),
+    restoreDuplicates: ({ body }) => {
+      data.restoreDuplicates(body);
+      return { status: 204 };
+    },
     deleteDuplicates: ({ body }) => {
       data.deleteDuplicates(body.ids);
       return { status: 204 };
