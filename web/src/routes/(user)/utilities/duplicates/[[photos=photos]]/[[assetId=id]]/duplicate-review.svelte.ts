@@ -8,23 +8,24 @@ export type DuplicateStackGroup = {
   assetIds: string[];
 };
 
+const selectedIds = new SvelteSet<string>();
+const keepAssetIds = new SvelteMap<string, string[]>();
+const processedIds = new SvelteSet<string>();
+const saveQueue = new ExecutorQueue({ concurrency: 2 });
+
 export class DuplicateReview {
   #getDuplicates: () => DuplicateResponseDto[];
-  #selectedIds = new SvelteSet<string>();
-  #keepAssetIds = new SvelteMap<string, string[]>();
-  #processedIds = new SvelteSet<string>();
   #rangeStartId = $state<string>();
-  #saveQueue = new ExecutorQueue({ concurrency: 2 });
 
-  groups = $derived.by(() => this.#getDuplicates().filter(({ duplicateId }) => !this.#processedIds.has(duplicateId)));
-  selectedGroups = $derived(this.groups.filter(({ duplicateId }) => this.#selectedIds.has(duplicateId)));
+  groups = $derived.by(() => this.#getDuplicates().filter(({ duplicateId }) => !processedIds.has(duplicateId)));
+  selectedGroups = $derived(this.groups.filter(({ duplicateId }) => selectedIds.has(duplicateId)));
 
   constructor(getDuplicates: () => DuplicateResponseDto[]) {
     this.#getDuplicates = getDuplicates;
   }
 
   isSelected(duplicateId: string) {
-    return this.#selectedIds.has(duplicateId);
+    return selectedIds.has(duplicateId);
   }
 
   toggleSelected(duplicateId: string) {
@@ -56,12 +57,12 @@ export class DuplicateReview {
   }
 
   clearSelection() {
-    this.#selectedIds.clear();
+    selectedIds.clear();
     this.#rangeStartId = undefined;
   }
 
   getKeepAssetIds({ duplicateId, suggestedKeepAssetIds, assets }: DuplicateResponseDto) {
-    const markedIds = this.#keepAssetIds.get(duplicateId);
+    const markedIds = keepAssetIds.get(duplicateId);
     if (markedIds) {
       return markedIds;
     }
@@ -69,7 +70,7 @@ export class DuplicateReview {
   }
 
   setKeepAssetIds({ duplicateId }: DuplicateResponseDto, assetIds: string[]) {
-    this.#keepAssetIds.set(duplicateId, assetIds);
+    keepAssetIds.set(duplicateId, assetIds);
   }
 
   toggleKeep(group: DuplicateResponseDto, assetId: string) {
@@ -92,19 +93,19 @@ export class DuplicateReview {
 
   async process(duplicateIds: string[], action: () => Promise<string[]>) {
     for (const id of duplicateIds) {
-      this.#processedIds.add(id);
+      processedIds.add(id);
     }
 
     let succeededIds: string[] = [];
     try {
-      succeededIds = await this.#saveQueue.addTask(action);
+      succeededIds = await saveQueue.addTask(action);
     } finally {
       for (const id of succeededIds) {
-        this.#selectedIds.delete(id);
-        this.#keepAssetIds.delete(id);
+        selectedIds.delete(id);
+        keepAssetIds.delete(id);
       }
       for (const id of difference(duplicateIds, succeededIds)) {
-        this.#processedIds.delete(id);
+        processedIds.delete(id);
       }
     }
   }
@@ -112,9 +113,9 @@ export class DuplicateReview {
   #setSelected(duplicateIds: string[], isSelected: boolean) {
     for (const id of duplicateIds) {
       if (isSelected) {
-        this.#selectedIds.add(id);
+        selectedIds.add(id);
       } else {
-        this.#selectedIds.delete(id);
+        selectedIds.delete(id);
       }
     }
   }

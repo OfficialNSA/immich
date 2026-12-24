@@ -223,6 +223,7 @@ export const createApp = () => {
       emptyMessage: page.getByText('no_duplicates_found'),
       compareViewButton: button('duplicates_view_compare'),
       listViewButton: button('duplicates_view_list'),
+      keyboardShortcutsButton: button('show_keyboard_shortcuts'),
       dialog: page.getByRole('dialog'),
       dialogKeepToggle: (index: number) =>
         page.getByRole('dialog').getByRole('button', { name: 'keep', exact: true }).nth(index),
@@ -235,7 +236,6 @@ export const createApp = () => {
         deduplicateSelectedButton: button('deduplicate_selected'),
         keepSelectedButton: button('keep_selected').first(),
         stackSelectedButton: button('stack').first(),
-        selectedCount: page.getByText('selected_count', { exact: true }),
         trashGroupButton: (index: number) =>
           page.getByTestId('duplicate-group').nth(index).getByRole('button', { name: 'trash_count', exact: true }),
         keepGroupButton: (index: number) =>

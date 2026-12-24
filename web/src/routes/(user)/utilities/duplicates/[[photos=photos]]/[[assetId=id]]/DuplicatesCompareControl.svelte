@@ -10,7 +10,7 @@
   } from '#lib/utils/duplicate-utils.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import type { AssetResponseDto, DuplicateResponseDto } from '@immich/sdk';
-  import { Button, Icon, shortcuts } from '@immich/ui';
+  import { Button, Icon, shortcuts, type ShortcutOptions } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import DuplicateAsset from './DuplicateAsset.svelte';
@@ -20,15 +20,30 @@
     group: DuplicateResponseDto;
     review: DuplicateReview;
     showMore: boolean;
+    areShortcutsEnabled: boolean;
     onResolve: () => void;
+    onTrashAll: () => void;
+    onKeepAll: () => void;
     onStack: () => void;
+    onViewSimilar?: () => void;
   }
 
-  let { group, review, onResolve, onStack, showMore = $bindable() }: Props = $props();
+  let {
+    group,
+    review,
+    areShortcutsEnabled,
+    onResolve,
+    onTrashAll,
+    onKeepAll,
+    onStack,
+    onViewSimilar,
+    showMore = $bindable(),
+  }: Props = $props();
 
   const assets = $derived(group.assets);
   const selectedAssetIds = $derived(new Set(review.getKeepAssetIds(group)));
   const trashCount = $derived(assets.length - selectedAssetIds.size);
+  const canStack = $derived(selectedAssetIds.size === 1);
 
   const InitialVisibleCount = 5;
 
@@ -51,20 +66,33 @@
     assetViewerManager.setAsset(asset);
     await navigate({ targetRoute: 'current', assetId: asset.id });
   };
+
+  const toShortcut = (key: string, action: () => void): ShortcutOptions => ({
+    shortcut: { key },
+    onShortcut: ({ repeat }) => {
+      if (!repeat) {
+        action();
+      }
+    },
+  });
+
+  const shortcutList = $derived.by(() => {
+    if (!areShortcutsEnabled) {
+      return [];
+    }
+
+    const options = [toShortcut('a', onTrashAll), toShortcut('s', onKeepAll)];
+    if (canStack) {
+      options.push(toShortcut('d', onStack));
+    }
+    if (onViewSimilar) {
+      options.push(toShortcut('w', onViewSimilar));
+    }
+    return options;
+  });
 </script>
 
-<svelte:window
-  {@attach shortcuts([
-    { shortcut: { key: 'a' }, onShortcut: onSelectAll },
-    {
-      shortcut: { key: 's' },
-      onShortcut: () => onViewAsset(assets[0]),
-    },
-    { shortcut: { key: 'd' }, onShortcut: onSelectNone },
-    { shortcut: { key: 'c', shift: true }, onShortcut: onResolve },
-    { shortcut: { key: 's', shift: true }, onShortcut: onStack },
-  ])}
-/>
+<svelte:window {@attach shortcuts(shortcutList)} />
 
 <div class="px-0.2 mx-auto mb-4 max-w-5xl rounded-3xl border border-gray-300 py-6 dark:border-2 dark:border-gray-700">
   <div class="mb-4 flex w-full flex-wrap place-content-end justify-between gap-y-6 px-6">
@@ -107,7 +135,7 @@
         leadingIcon={mdiImageMultipleOutline}
         class="rounded-e-full"
         onclick={onStack}
-        disabled={selectedAssetIds.size !== 1}
+        disabled={!canStack}
       >
         {$t('stack')}
       </Button>

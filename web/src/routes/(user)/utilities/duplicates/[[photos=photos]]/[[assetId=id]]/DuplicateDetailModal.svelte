@@ -9,16 +9,20 @@
     group: DuplicateResponseDto;
     review: DuplicateReview;
     showMore: boolean;
+    areShortcutsEnabled: boolean;
     onResolve: () => void;
+    onTrashAll: () => void;
+    onKeepAll: () => void;
     onStack: () => void;
+    onViewSimilar?: () => void;
     onClose: () => void;
   }
 
-  let { group, review, showMore = $bindable(), onResolve, onStack, onClose }: Props = $props();
+  let { showMore = $bindable(), onClose, ...controlProps }: Props = $props();
 </script>
 
 <Modal title={$t('duplicates')} size="giant" closeOnBackdropClick {onClose}>
   <ModalBody>
-    <DuplicatesCompareControl {group} {review} bind:showMore {onResolve} {onStack} />
+    <DuplicatesCompareControl {...controlProps} bind:showMore />
   </ModalBody>
 </Modal>

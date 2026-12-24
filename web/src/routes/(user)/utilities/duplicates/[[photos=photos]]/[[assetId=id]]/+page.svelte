@@ -17,16 +17,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
-  import {
-    Button,
-    HStack,
-    IconButton,
-    Text,
-    modalManager,
-    shortcuts,
-    toastManager,
-    type ShortcutOptions,
-  } from '@immich/ui';
+  import { Button, HStack, IconButton, Text, modalManager, toastManager } from '@immich/ui';
   import {
     mdiCheckOutline,
     mdiChevronLeft,
@@ -74,24 +65,17 @@
     info?: string;
   }
 
-  const listShortcuts: Shortcuts = {
-    general: [],
-    actions: [
-      { key: ['Ctrl', 'a'], action: $t('select_all_duplicates') },
-      { key: ['Esc'], action: $t('unselect_all_duplicates') },
-    ],
-  };
+  const isSmartSearchEnabled = $derived(config.machineLearning.clip.enabled);
 
-  const compareShortcuts: Shortcuts = {
+  const compareShortcuts: Shortcuts = $derived({
     general: [],
     actions: [
-      { key: ['a'], action: $t('select_all_duplicates') },
-      { key: ['s'], action: $t('view') },
-      { key: ['d'], action: $t('unselect_all_duplicates') },
-      { key: ['⇧', 'c'], action: $t('resolve_duplicates') },
-      { key: ['⇧', 's'], action: $t('stack_duplicates') },
+      { key: ['a'], action: $t('trash_all') },
+      { key: ['s'], action: $t('keep_all') },
+      { key: ['d'], action: $t('stack_duplicates') },
+      ...(isSmartSearchEnabled ? [{ key: ['w'], action: $t('view_similar_photos') }] : []),
     ],
-  };
+  });
 
   let showMore = $state(false);
 
@@ -113,6 +97,7 @@
   const PreloadedGroupCount = 3;
   const upcomingGroups = $derived(duplicates.slice(duplicatesIndex + 1, duplicatesIndex + 1 + PreloadedGroupCount));
 
+  let isConfirming = $state(false);
   let openedGroupId = $state<string>();
   const openedGroup = $derived(
     isListView ? duplicates.find(({ duplicateId }) => duplicateId === openedGroupId) : undefined,
@@ -186,8 +171,13 @@
   };
 
   const processGroups = async (ids: string[], action: () => Promise<string[]>, confirm?: ConfirmOptions) => {
-    if (confirm && !(await modalManager.showDialog(confirm))) {
-      return;
+    if (confirm) {
+      isConfirming = true;
+      const isConfirmed = await modalManager.showDialog(confirm);
+      isConfirming = false;
+      if (!isConfirmed) {
+        return;
+      }
     }
 
     openedGroupId = undefined;
@@ -205,22 +195,31 @@
       confirm,
     );
 
-  const handleResolve = (group: DuplicateResponseDto) => {
-    const resolveGroup = review.toResolveGroup(group);
+  const processResolvedGroup = (resolveGroup: DuplicateResolveGroupDto) => {
     const isPermanent = resolveGroup.trashAssetIds.length > 0 && !config.trash.enabled;
 
     return processGroups(
-      [group.duplicateId],
+      [resolveGroup.duplicateId],
       () => resolveGroups([resolveGroup]),
       isPermanent ? { prompt: $t('delete_duplicates_confirmation'), confirmText: $t('permanently_delete') } : undefined,
     );
   };
+
+  const handleResolve = (group: DuplicateResponseDto) => processResolvedGroup(review.toResolveGroup(group));
+
+  const handleTrashAll = ({ duplicateId, assets }: DuplicateResponseDto) =>
+    processResolvedGroup({ duplicateId, keepAssetIds: [], trashAssetIds: assets.map(({ id }) => id) });
 
   const handleKeep = ({ duplicateId }: DuplicateResponseDto) =>
     processGroups([duplicateId], () => keepGroups([duplicateId]));
 
   const handleStack = (group: DuplicateResponseDto) =>
     processGroups([group.duplicateId], () => stackGroups([review.toStackGroup(group)]));
+
+  const handleViewSimilar = (group: DuplicateResponseDto) => {
+    const [preselectedAssetId] = review.toStackGroup(group).assetIds;
+    return goto(Route.search({ queryAssetId: preselectedAssetId }));
+  };
 
   const handleDeduplicateAll = () => {
     const groups = duplicates.map((group) => review.toResolveGroup(group));
@@ -283,24 +282,10 @@
   let nextHref = $derived(getIndexLink(Math.min(duplicatesIndex + 1, duplicates.length - 1)));
   let lastHref = $derived(getIndexLink(duplicates.length - 1));
 
-  const shortcutList = $derived.by((): ShortcutOptions[] => {
-    if (assetViewerManager.isViewing || modalManager.isOpen()) {
-      return [];
-    }
-
-    return isListView
-      ? [
-          { shortcut: { key: 'a', ctrl: true }, onShortcut: () => review.selectAll() },
-          { shortcut: { key: 'Escape' }, onShortcut: () => review.clearSelection() },
-        ]
-      : [
-          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => goto(previousHref) },
-          { shortcut: { key: 'ArrowRight' }, onShortcut: () => goto(nextHref) },
-        ];
-  });
+  const areShortcutsEnabled = $derived(
+    !assetViewerManager.isViewing && !isConfirming && (isListView || !modalManager.isOpen()),
+  );
 </script>
-
-<svelte:window {@attach shortcuts(shortcutList)} />
 
 <UserPageLayout title={data.meta.title + ` (${duplicates.length.toLocaleString($locale)})`} scrollbar={true}>
   {#snippet buttons()}
@@ -335,15 +320,17 @@
       >
         <Text class="hidden md:block">{$t('keep_all')}</Text>
       </Button>
-      <IconButton
-        shape="round"
-        variant="ghost"
-        color="secondary"
-        icon={mdiKeyboard}
-        title={$t('show_keyboard_shortcuts')}
-        onclick={() => modalManager.show(ShortcutsModal, { shortcuts: isListView ? listShortcuts : compareShortcuts })}
-        aria-label={$t('show_keyboard_shortcuts')}
-      />
+      {#if !isListView}
+        <IconButton
+          shape="round"
+          variant="ghost"
+          color="secondary"
+          icon={mdiKeyboard}
+          title={$t('show_keyboard_shortcuts')}
+          onclick={() => modalManager.show(ShortcutsModal, { shortcuts: compareShortcuts })}
+          aria-label={$t('show_keyboard_shortcuts')}
+        />
+      {/if}
     </HStack>
   {/snippet}
 
@@ -370,8 +357,12 @@
             group={duplicates[duplicatesIndex]}
             {review}
             bind:showMore
+            {areShortcutsEnabled}
             onResolve={() => handleResolve(duplicates[duplicatesIndex])}
+            onTrashAll={() => handleTrashAll(duplicates[duplicatesIndex])}
+            onKeepAll={() => handleKeep(duplicates[duplicatesIndex])}
             onStack={() => handleStack(duplicates[duplicatesIndex])}
+            onViewSimilar={isSmartSearchEnabled ? () => handleViewSimilar(duplicates[duplicatesIndex]) : undefined}
           />
           <div class="mx-auto mb-16 max-w-5xl">
             <div class="mb-4 flex w-full place-content-center place-items-center items-center justify-between sm:px-6">
@@ -438,8 +429,12 @@
     group={openedGroup}
     {review}
     bind:showMore
+    {areShortcutsEnabled}
     onResolve={() => handleResolve(openedGroup)}
+    onTrashAll={() => handleTrashAll(openedGroup)}
+    onKeepAll={() => handleKeep(openedGroup)}
     onStack={() => handleStack(openedGroup)}
+    onViewSimilar={isSmartSearchEnabled ? () => handleViewSimilar(openedGroup) : undefined}
     onClose={() => (openedGroupId = undefined)}
   />
 {/if}

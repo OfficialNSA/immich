@@ -357,9 +357,6 @@ test('ctrl and shift tick cards even when a picture is clicked', async ({ data, 
     await (isChecked ? checkbox : checkbox.not).toBeChecked();
     await expect.element(app.duplicates.list.keepToggle(index, 1)).toHaveAttribute('aria-pressed', 'false');
   }
-
-  await userEvent.keyboard('{Escape}');
-  await expect.element(app.duplicates.list.selectedCount).not.toBeInTheDocument();
 });
 
 test('escape closes the detail dialog without unticking cards', async ({ data, router, render, app }) => {
@@ -426,4 +423,60 @@ test('the compare view moves on at once and saves every group in the background'
     });
   }
   await expect.element(app.duplicates.groupPosition(1, 1)).toBeVisible();
+});
+
+test('a trashes every picture whatever is marked, s keeps all and d stacks', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = addGroups(data, 4);
+  const ids = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  for (const [index, key] of ['a', 's', 'd'].entries()) {
+    await userEvent.keyboard(key);
+    await expect.element(app.duplicates.groupPosition(1, 3 - index)).toBeVisible();
+  }
+  await settle();
+  await settle();
+
+  expect(api.resolveDuplicates.calls).toHaveLength(1);
+  expect(api.resolveDuplicates).toHaveBeenCalledWith({
+    body: {
+      groups: [{ duplicateId: ids[0], keepAssetIds: [], trashAssetIds: groups[0].map(({ id }) => id) }],
+    },
+  });
+  expect(api.deleteDuplicates).toHaveBeenCalledWith({ body: { ids: [ids[1]] } });
+  const stackedIds = groups[2].map(({ id }) => id);
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: stackedIds } });
+  expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: stackedIds, duplicateId: null } });
+});
+
+test('a held key, a removed shortcut and a key behind a dialog trash nothing', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  addGroups(data, 3);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  dispatchEvent(new KeyboardEvent('keydown', { key: 'a', repeat: true }));
+  await userEvent.keyboard('{Shift>}c{/Shift}{Shift>}s{/Shift}{ArrowRight}');
+  await app.duplicates.keyboardShortcutsButton.click();
+  await expect.element(app.duplicates.dialog).toBeVisible();
+  await userEvent.keyboard('a');
+  await settle();
+
+  await expect.element(app.duplicates.groupPosition(1, 3)).toBeInTheDocument();
+  expect(api.resolveDuplicates).not.toHaveBeenCalled();
+  expect(api.createStack).not.toHaveBeenCalled();
 });
