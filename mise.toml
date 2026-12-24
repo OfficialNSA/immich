@@ -185,6 +185,18 @@ run = "pnpm build"
 description = "Check only what changed since HEAD, or since the given revision"
 run = "./misc/verify.sh"
 
+[tasks.types]
+description = "Type-check the parts changed since HEAD"
+run = "./misc/verify.sh --types"
+
+[tasks.smoke]
+description = "Start the built server with a throwaway database and open the built web app"
+run = "./misc/smoke.sh"
+
+[tasks.preflight]
+description = "Verify, build and start everything changed by the unpushed commits"
+run = "./misc/preflight.sh"
+
 # i18n tasks
 [tasks."i18n:format"]
 run = "pnpm format"

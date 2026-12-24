@@ -7,6 +7,11 @@ if [ -z "${VERIFY_CAPPED:-}" ] && systemd-run --user --scope --quiet true 2>/dev
     choom -n 900 -- "$0" "$@"
 fi
 
+types_only=
+if [ "${1:-}" = --types ]; then
+  types_only=1
+  shift
+fi
 base=${1:-HEAD}
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "Unknown revision: $base" >&2; exit 2; }
 logs=$(mktemp -d)
@@ -77,6 +82,14 @@ mapfile -t server < <(changed_in server '(src|test)/.*\.ts$')
 mapfile -t web < <(changed_in web '(src|test)/.*\.(ts|svelte)$')
 mapfile -t dart < <(changed_in mobile '(lib|test)/.*\.dart$')
 mapfile -t pretty < <(printf '%s\n' "${changed[@]}" | grep -E '^i18n/.*\.json$')
+
+if [ -n "$types_only" ]; then
+  ((${#server[@]})) && check "server types" server node_modules/.bin/tsc --noEmit
+  ((${#web[@]})) && check "web types" web node_modules/.bin/tsc --noEmit
+  ((${#dart[@]})) && check "mobile analyze" mobile mise exec -- dart analyze --fatal-infos
+  finish
+  exit "$failed"
+fi
 
 if ((${#server[@]})); then
   mapfile -t specs < <(neighbour_specs server "${server[@]}")

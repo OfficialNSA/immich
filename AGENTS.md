@@ -15,24 +15,28 @@ Immich monorepo: `server/` (NestJS API + job workers), `web/` (SvelteKit SPA), `
 - Sharing/asset ownership and external libraries are feature-frozen: bug fixes only.
 - Renaming or removing a docs page requires an entry in `docs/static/_redirects`.
 
-## Verification
+## Working with the user
 
-This is a private fork with a single developer and a 15 GB machine. Keep checks proportional to the change; this section overrides broader test instructions in the folder `AGENTS.md` files.
+This is a private fork with a single developer and a 15 GB machine. The user thinks out loud in chat and wants to send the next message quickly, but nothing broken may be committed or pushed. So checks belong to the moment, not to every message. This section overrides broader test instructions in the folder `AGENTS.md` files.
 
-- After a change, run `mise //:verify` once at the end, no confirmation needed. It type-checks, lints and formats only the changed parts and runs only the specs next to changed files. Pass a revision to cover commits since then (`mise //:verify main~3`). While iterating, run a single spec file at most.
-- Ask the user and wait for a yes before any expensive lint, test or build run: full suites (`//server:test --run`, `//web:test --run`, `//mobile:test`), `checklist`, `ci-*`, `test-medium`, `//e2e:*`, `//web:lint`, `//web:build`, cargo and Gradle builds. This also applies after merging upstream or upgrading a dependency. A push request counts as the yes for the checks under "Commit and push". Codegen that a change requires needs no confirmation.
-- Write new tests only for logic that can lose or hide data (deleting, moving, trashing, stacking, backup, sync, schema migrations) and for bugs that could come back. No tests for layout, texts or simple wiring.
+| Moment | What runs | Time |
+| --- | --- | --- |
+| Question, idea, discussion | nothing | 0 s |
+| Code changed during a chat turn | `mise //:types` once at the end of the turn | 1-20 s |
+| Commit | `mise //:verify` | 15-90 s |
+| Push | `mise //:preflight` | 1-4 min |
+| Upstream merge, dependency upgrade | ask first, then the full suites | 5 min and more |
+
+- **While chatting**: make the change, run `mise //:types`, answer. No tests, lint, builds, dev servers or screenshots unless the user asks or the task is to find a bug that needs them. Fix type errors before answering. Say in one line what is not checked yet if it matters.
+- **Commit** only when the user says so ("commit", "passt so", "fertig") or asks for a push. When a change looks finished or the user moves on to an unrelated topic, offer the commit in one line. Run `mise //:verify` first; it lints and formats only changed files and runs only the specs next to them. Stage only the files that belong to the change, use a conventional commit message and leave unrelated uncommitted work alone.
+- **Push** only when the user asks. `mise //:preflight` checks all unpushed commits, builds the changed parts, starts the built server with a throwaway database, runs every migration and opens the main pages of the built web app in a browser. Push only after it prints `ready to push`. If it lists uncommitted files that the pushed commits need, commit them first.
+- **Failures**: fix what the current change caused and rerun only the failed command. Failures that existed before do not block a commit or push; name them in one line. Never skip or weaken a check to hide a new failure.
+- **Never without asking**: `checklist`, `ci-*`, `test-medium`, `//e2e:*`, `//web:lint`, full suites (`//server:test --run`, `//web:test --run`, `//mobile:test`), full `//mobile:codegen` or `//mobile:checkout`. Codegen that a change requires needs no confirmation; run only the matching task (`//mobile:codegen:dart`, `:pigeon`, `:translation`).
+- **APK**: `mise //mobile:build:apk` when the user asks. `preflight` builds it only when Android, plugin or native code changed. Nothing starts the mobile app automatically, so after a larger mobile change tell the user what to try on the phone.
+- `native/` and `machine-learning/` are not covered by `verify`. If they changed, run `mise //native:lint` and `:test`, or `mise //machine-learning:lint`, `:check` and `:test` before the push.
+- **New tests** only for logic that can lose or hide data (deleting, moving, trashing, stacking, backup, sync, schema migrations) and for bugs that could come back. Not for layout, texts or simple wiring.
 - Keep upstream's tests in the repo even though they rarely run; deleting them causes conflicts on every upstream merge.
-- Run codegen only for what changed (`//mobile:codegen:dart`, `:pigeon`, `:translation`), not the full `//mobile:codegen` or `//mobile:checkout`.
-- Build an APK only when the user asks or as part of a push, with `mise //mobile:build:apk` (arm64 only). Never run two heavy tasks (Gradle, cargo, a full suite, a web build) at the same time.
-
-## Commit and push
-
-- Commit every finished change right away, without asking, on the current branch and with a conventional commit message. Stage only the files that belong to the change and leave unrelated uncommitted work alone.
-- Push only when the user asks. Before pushing, run `mise //:verify @{upstream}` once; it covers all unpushed commits. Do not run the full lint, check or test tasks for a push. If it already passed for the current `HEAD` and working tree, do not repeat it.
-- Then build only the parts whose shipped code changed in the unpushed commits, one after the other: `mise //server:build`, `mise //web:build`, `mise //mobile:build:apk`. Skip the build when only tests, docs, i18n or tooling changed.
-- `verify` does not cover two folders. If they changed, run `mise //native:lint` and `:test`, or `mise //machine-learning:lint`, `:check` and `:test`.
-- If a failure comes from the unpushed commits, fix it, commit the fix and rerun only the failed check. Failures that already existed before them do not block the push: leave them alone and name them in one line. Never skip or weaken a check to hide a new failure.
+- Never run two heavy tasks (Gradle, cargo, a full suite, a web build) at the same time.
 
 ## Skills
 
