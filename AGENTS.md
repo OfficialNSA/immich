@@ -29,13 +29,10 @@ This is a private fork with a single developer and a 15 GB machine. Keep checks 
 ## Commit and push
 
 - Commit every finished change right away, without asking, on the current branch and with a conventional commit message. Stage only the files that belong to the change and leave unrelated uncommitted work alone.
-- Push only when the user asks. Before pushing, run lint, tests and build, one after the other, for every part touched by the unpushed commits (`git diff --name-only @{upstream}...HEAD`):
-  - `server/`, `web/`: `mise //<dir>:lint`, `:check`, `:test --run`, `:build`
-  - `mobile/`: `mise //mobile:analyze:dart`, `:test`, `:build:apk` (`//mobile:lint` needs a DCM license that is missing here)
-  - `native/`: `mise //native:lint`, `:test`, `:build`
-  - `machine-learning/`: `mise //machine-learning:lint`, `:check`, `:test`
-  - `i18n/`: `mise //:i18n:format`
-- If a check fails, fix the cause, commit the fix, rerun the failed check, and push only once everything passes. Never skip or weaken a check to get there. If a failure cannot be fixed, do not push; report it to the user.
+- Push only when the user asks. Before pushing, run `mise //:verify @{upstream}` once; it covers all unpushed commits. Do not run the full lint, check or test tasks for a push. If it already passed for the current `HEAD` and working tree, do not repeat it.
+- Then build only the parts whose shipped code changed in the unpushed commits, one after the other: `mise //server:build`, `mise //web:build`, `mise //mobile:build:apk`. Skip the build when only tests, docs, i18n or tooling changed.
+- `verify` does not cover two folders. If they changed, run `mise //native:lint` and `:test`, or `mise //machine-learning:lint`, `:check` and `:test`.
+- If a failure comes from the unpushed commits, fix it, commit the fix and rerun only the failed check. Failures that already existed before them do not block the push: leave them alone and name them in one line. Never skip or weaken a check to hide a new failure.
 
 ## Skills
 
