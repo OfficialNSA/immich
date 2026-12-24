@@ -390,3 +390,40 @@ test('escape dismisses a confirmation without unticking cards', async ({ data, r
   await expect.element(app.duplicates.list.groupCheckbox(0)).toBeChecked();
   expect(api.deleteDuplicates).not.toHaveBeenCalled();
 });
+
+test('the compare view moves on at once and saves every group in the background', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const groups = addGroups(data, 5);
+  const ids = data.duplicateList().map(({ duplicateId }) => duplicateId);
+  const { promise: answer, resolve: sendAnswer } = Promise.withResolvers<void>();
+  api.on({
+    resolveDuplicates: async ({ body }) => {
+      await answer;
+      return { json: data.resolveDuplicates(body) };
+    },
+  });
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  for (const remaining of [4, 3, 2, 1]) {
+    await app.duplicates.trashButton.click();
+    await expect.element(app.duplicates.groupPosition(1, remaining)).toBeVisible();
+  }
+  expect(api.resolveDuplicates.calls).toHaveLength(2);
+
+  sendAnswer();
+  await expect.poll(() => api.resolveDuplicates.calls.length).toBe(4);
+  await settle();
+  for (const [index, [kept, trashed]] of groups.slice(0, 4).entries()) {
+    expect(api.resolveDuplicates).toHaveBeenCalledWith({
+      body: { groups: [{ duplicateId: ids[index], keepAssetIds: [kept.id], trashAssetIds: [trashed.id] }] },
+    });
+  }
+  await expect.element(app.duplicates.groupPosition(1, 1)).toBeVisible();
+});

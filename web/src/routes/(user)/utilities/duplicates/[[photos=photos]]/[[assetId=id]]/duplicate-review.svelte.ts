@@ -1,3 +1,4 @@
+import { ExecutorQueue } from '#lib/utils/executor-queue.ts';
 import type { DuplicateResolveGroupDto, DuplicateResponseDto } from '@immich/sdk';
 import { difference, partition } from 'lodash-es';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -13,6 +14,7 @@ export class DuplicateReview {
   #keepAssetIds = new SvelteMap<string, string[]>();
   #processedIds = new SvelteSet<string>();
   #rangeStartId = $state<string>();
+  #saveQueue = new ExecutorQueue({ concurrency: 2 });
 
   groups = $derived.by(() => this.#getDuplicates().filter(({ duplicateId }) => !this.#processedIds.has(duplicateId)));
   selectedGroups = $derived(this.groups.filter(({ duplicateId }) => this.#selectedIds.has(duplicateId)));
@@ -95,7 +97,7 @@ export class DuplicateReview {
 
     let succeededIds: string[] = [];
     try {
-      succeededIds = await action();
+      succeededIds = await this.#saveQueue.addTask(action);
     } finally {
       for (const id of succeededIds) {
         this.#selectedIds.delete(id);

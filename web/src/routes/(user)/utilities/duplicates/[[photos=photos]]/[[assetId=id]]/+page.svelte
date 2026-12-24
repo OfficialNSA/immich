@@ -45,6 +45,7 @@
   import type { PageData } from './$types';
   import DuplicateAssetViewer from './DuplicateAssetViewer.svelte';
   import DuplicateDetailModal from './DuplicateDetailModal.svelte';
+  import DuplicatePreload from './DuplicatePreload.svelte';
   import DuplicatesCompareControl from './DuplicatesCompareControl.svelte';
   import DuplicatesList from './DuplicatesList.svelte';
   import { DuplicateReview, type DuplicateStackGroup } from './duplicate-review.svelte.ts';
@@ -108,6 +109,9 @@
 
   const hasDuplicates = $derived(duplicates.length > 0);
   const isListView = $derived(page.url.searchParams.get('view') === 'list');
+
+  const PreloadedGroupCount = 3;
+  const upcomingGroups = $derived(duplicates.slice(duplicatesIndex + 1, duplicatesIndex + 1 + PreloadedGroupCount));
 
   let openedGroupId = $state<string>();
   const openedGroup = $derived(
@@ -190,31 +194,25 @@
     await review.process(ids, action);
   };
 
-  const processResolvedGroups = (
-    groups: DuplicateResolveGroupDto[],
-    confirm?: ConfirmOptions,
-    { isSilent = false } = {},
-  ) =>
+  const processResolvedGroups = (groups: DuplicateResolveGroupDto[], confirm: ConfirmOptions) =>
     processGroups(
       groups.map(({ duplicateId }) => duplicateId),
       async () => {
         const resolvedIds = new Set(await resolveGroups(groups));
-        if (!isSilent) {
-          deletedNotification(countTrashed(groups.filter(({ duplicateId }) => resolvedIds.has(duplicateId))));
-        }
+        deletedNotification(countTrashed(groups.filter(({ duplicateId }) => resolvedIds.has(duplicateId))));
         return [...resolvedIds];
       },
       confirm,
     );
 
-  const handleResolve = (group: DuplicateResponseDto, options?: { isSilent: boolean }) => {
+  const handleResolve = (group: DuplicateResponseDto) => {
     const resolveGroup = review.toResolveGroup(group);
     const isPermanent = resolveGroup.trashAssetIds.length > 0 && !config.trash.enabled;
 
-    return processResolvedGroups(
-      [resolveGroup],
+    return processGroups(
+      [group.duplicateId],
+      () => resolveGroups([resolveGroup]),
       isPermanent ? { prompt: $t('delete_duplicates_confirmation'), confirmText: $t('permanently_delete') } : undefined,
-      options,
     );
   };
 
@@ -361,7 +359,7 @@
           onResolveSelected={handleResolveSelected}
           onKeepSelected={handleKeepSelected}
           onStackSelected={handleStackSelected}
-          onResolve={(group) => handleResolve(group, { isSilent: true })}
+          onResolve={handleResolve}
           onKeep={handleKeep}
           onStack={handleStack}
           onOpen={({ duplicateId }) => (openedGroupId = duplicateId)}
@@ -423,6 +421,7 @@
             </div>
           </div>
         {/key}
+        <DuplicatePreload groups={upcomingGroups} />
       {/if}
     {:else}
       <p class="flex place-content-center place-items-center text-center text-lg dark:text-white">
