@@ -41,6 +41,7 @@ macos-x64 = { asset_pattern = "jellyfin-ffmpeg_*_portable_mac64-gpl.tar.xz" }
 macos-arm64 = { asset_pattern = "jellyfin-ffmpeg_*_portable_macarm64-gpl.tar.xz" }
 
 [settings]
+jobs = 2
 pin = true
 lockfile = true
 lockfile_platforms = [
@@ -179,6 +180,10 @@ run = "pnpm --filter @immich/sdk install --frozen-lockfile"
 [tasks."sdk:build"]
 dir = "packages/sdk"
 run = "pnpm build"
+
+[tasks.verify]
+description = "Check only what changed since HEAD, or since the given revision"
+run = "./misc/verify.sh"
 
 # i18n tasks
 [tasks."i18n:format"]
