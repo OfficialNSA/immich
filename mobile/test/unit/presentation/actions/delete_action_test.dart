@@ -109,17 +109,18 @@ void main() {
         verify(() => assetService.trash([asset.id])).called(1);
       });
 
-      testWidgets('does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled', (tester) async {
+      testWidgets('trashes a merged asset without asking when MANAGE_MEDIA is granted', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         await StoreService.I.put(StoreKey.manageLocalMediaAndroid, true);
+        when(() => cleanupService.deleteLocalAssets(['local'])).thenAnswer((_) async => 1);
         final asset = owned(localId: 'local');
 
         await pumpDelete(tester, {asset});
-        await respondToDialog(tester, confirm: false);
+        await tester.pumpAndSettle();
 
-        verifyNever(() => cleanupService.deleteLocalAssets(any()));
-        verifyNever(() => assetService.trash(any()));
-        verifyNever(() => assetService.delete(any()));
+        expect(find.byType(ConfirmDialog), findsNothing);
+        verify(() => cleanupService.deleteLocalAssets(['local'])).called(1);
+        verify(() => assetService.trash([asset.id])).called(1);
         debugDefaultTargetPlatformOverride = null;
       });
 
@@ -284,32 +285,17 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
 
-      testWidgets('local only delete on Android with MANAGE_MEDIA shows the prompt', (tester) async {
+      testWidgets('local only delete on Android with MANAGE_MEDIA shows no prompt', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         await StoreService.I.put(StoreKey.manageLocalMediaAndroid, true);
         final asset = LocalAssetFactory.create();
 
         await pumpDelete(tester, {asset});
-        await tester.pump(const Duration(milliseconds: 300));
-
-        expect(find.text(StaticTranslations.instance.move_to_device_trash), findsOneWidget);
-        await tester.tap(find.byType(TextButton).at(1)); // confirm
         await tester.pumpAndSettle();
 
+        expect(find.byType(ConfirmDialog), findsNothing);
         verify(() => cleanupService.deleteLocalAssets([asset.id])).called(1);
         // Has to be cleared inside the body; the framework asserts on it before tearDown runs.
-        debugDefaultTargetPlatformOverride = null;
-      });
-
-      testWidgets('local only delete on Android with MANAGE_MEDIA deletes nothing when cancelled', (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        await StoreService.I.put(StoreKey.manageLocalMediaAndroid, true);
-        final asset = LocalAssetFactory.create();
-
-        await pumpDelete(tester, {asset});
-        await respondToDialog(tester, confirm: false);
-
-        verifyNever(() => cleanupService.deleteLocalAssets(any()));
         debugDefaultTargetPlatformOverride = null;
       });
 

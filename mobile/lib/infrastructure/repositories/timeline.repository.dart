@@ -403,12 +403,14 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     origin: TimelineOrigin.favorite,
   );
 
-  TimelineQuery trash(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) => row.deletedAt.isNotNull() & row.ownerId.equals(userId),
-    groupBy: groupBy,
-    origin: TimelineOrigin.trash,
-    joinLocal: true,
-  );
+  TimelineQuery trash(String userId, GroupAssetsBy groupBy, {SortAssetsBy sortBy = SortAssetsBy.taken}) =>
+      _remoteQueryBuilder(
+        filter: (row) => row.deletedAt.isNotNull() & row.ownerId.equals(userId),
+        groupBy: groupBy,
+        origin: TimelineOrigin.trash,
+        joinLocal: true,
+        sortBy: sortBy,
+      );
 
   TimelineQuery archived(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
     filter: (row) =>
@@ -761,11 +763,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
             ])
             ..addColumns([_db.localAssetEntity.id])
             ..where(filter(_db.remoteAssetEntity))
-            ..orderBy([
-              OrderingTerm.desc(
-                sortBy == SortAssetsBy.uploaded ? _db.remoteAssetEntity.uploadedAt : _db.remoteAssetEntity.createdAt,
-              ),
-            ])
+            ..orderBy([for (final term in _sortOrder(sortBy)) term(_db.remoteAssetEntity)])
             ..limit(count, offset: offset);
 
       return query
@@ -774,7 +772,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     } else {
       final query = _db.remoteAssetEntity.select()
         ..where(filter)
-        ..orderBy([(row) => OrderingTerm.desc(sortBy == SortAssetsBy.uploaded ? row.uploadedAt : row.createdAt)])
+        ..orderBy(_sortOrder(sortBy))
         ..limit(count, offset: offset);
 
       return query.map((row) => row.toDto()).get();
@@ -785,6 +783,16 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
 final _uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}$');
 
 List<Bucket> _generateBuckets(int count) => count == 0 ? const [] : [Bucket(assetCount: count)];
+
+List<OrderingTerm Function($RemoteAssetEntityTable)> _sortOrder(SortAssetsBy sortBy) => switch (sortBy) {
+  SortAssetsBy.taken => [(row) => OrderingTerm.desc(row.createdAt)],
+  SortAssetsBy.uploaded => [(row) => OrderingTerm.desc(row.uploadedAt)],
+  SortAssetsBy.deleted => [
+    (row) => OrderingTerm.desc(row.deletedAt),
+    (row) => OrderingTerm.desc(row.createdAt),
+    (row) => OrderingTerm.desc(row.id),
+  ],
+};
 
 List<OrderingTerm Function($RemoteAssetEntityTable)> _assetDateOrder(GroupAssetsBy groupBy, {bool ascending = false}) {
   OrderingTerm order(Expression<Object> exp) => ascending ? OrderingTerm.asc(exp) : OrderingTerm.desc(exp);
@@ -810,11 +818,11 @@ extension on Expression<DateTime> {
 
 extension on $RemoteAssetEntityTable {
   Expression<String> effectiveCreatedAt(GroupAssetsBy groupBy, {SortAssetsBy sortBy = SortAssetsBy.taken}) {
-    if (sortBy == SortAssetsBy.uploaded) {
-      return uploadedAt.dateFmt(groupBy, toLocal: true);
-    }
-
-    return coalesce([localDateTime.dateFmt(groupBy), createdAt.dateFmt(groupBy, toLocal: true)]);
+    return switch (sortBy) {
+      SortAssetsBy.uploaded => uploadedAt.dateFmt(groupBy, toLocal: true),
+      SortAssetsBy.deleted => deletedAt.dateFmt(groupBy, toLocal: true),
+      SortAssetsBy.taken => coalesce([localDateTime.dateFmt(groupBy), createdAt.dateFmt(groupBy, toLocal: true)]),
+    };
   }
 }
 

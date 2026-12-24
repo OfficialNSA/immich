@@ -6,7 +6,6 @@ import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/actions/action.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/store.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/toast.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -233,8 +232,8 @@ Future<int> _cleanupLocalAssets(
 /// Android varies by API version:
 ///   < 30: Does not prompt by default. Immediately deletes. We provide a prompt to notify the user
 ///   30: Prompts by default. Immediately deletes
-///   > 30: When `MANAGE_MEDIA` is present, does not prompt by default. When `MANAGE_MEDIA` is not present, does prompt
-///         by default. Either way adds to trash. We provide a prompt to notify the user in the `MANAGE_MEDIA` case
+///   > 30: When `MANAGE_MEDIA` is present, does not prompt. When `MANAGE_MEDIA` is not present, does prompt by default.
+///         Either way adds to trash, so we do not provide a prompt of our own
 Future<bool> _allowsDeletion(
   BuildContext context,
   WidgetRef ref, {
@@ -245,29 +244,21 @@ Future<bool> _allowsDeletion(
     return true;
   }
 
-  final manageMedia = ref.read(storeServiceProvider).get(.manageLocalMediaAndroid, false);
   final versionRequiresPrompt = await ref.read(permissionRepositoryProvider).getAndroidSdkVersion() < 30;
+  if (!versionRequiresPrompt) {
+    return true;
+  }
   if (!context.mounted) {
     return false;
   }
 
-  final ConfirmDialog dialog;
-  if (versionRequiresPrompt) {
-    dialog = ConfirmDialog(
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (_) => ConfirmDialog(
       title: context.t.delete_dialog_title,
       content: isLocalOnly ? context.t.delete_dialog_alert_local_non_backed_up : context.t.delete_dialog_alert_local,
       ok: isLocalOnly ? context.t.delete_local_dialog_ok_force : context.t.delete_permanently,
-    );
-  } else if (manageMedia) {
-    dialog = ConfirmDialog(
-      title: context.t.move_to_device_trash,
-      content: context.t.free_up_space_description,
-      ok: context.t.ok,
-    );
-  } else {
-    return true;
-  }
-
-  final confirmed = await showDialog<bool>(context: context, builder: (_) => dialog);
+    ),
+  );
   return confirmed == true;
 }

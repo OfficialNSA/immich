@@ -155,6 +155,7 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
     thumbhash: assetResponse.thumbhash,
     localDateTime,
     createdAt,
+    deletedAt: assetResponse.deletedAt ? fromISODateTimeUTCToObject(assetResponse.deletedAt) : undefined,
     fileCreatedAt,
     isFavorite: assetResponse.isFavorite,
     visibility: assetResponse.visibility,
@@ -218,5 +219,16 @@ export function setDifference<T>(setA: Set<T>, setB: Set<T>): SvelteSet<T> {
   return result;
 }
 
-export const getOrderingDate = (asset: TimelineAsset, order: AssetOrderBy) =>
-  order === AssetOrderBy.CreatedAt ? asset.createdAt : asset.localDateTime;
+export const getOrderingDate = (asset: TimelineAsset, order: AssetOrderBy): TimelineDateTime => {
+  switch (order) {
+    case AssetOrderBy.CreatedAt: {
+      return asset.createdAt;
+    }
+    case AssetOrderBy.DeletedAt: {
+      return asset.deletedAt ?? asset.localDateTime;
+    }
+    default: {
+      return asset.localDateTime;
+    }
+  }
+};

@@ -1431,6 +1431,8 @@ export type AssetResponseDto = {
     checksum: string;
     /** The UTC timestamp when the asset was originally uploaded to Immich. */
     createdAt: string;
+    /** The UTC timestamp when the asset was moved to trash. Only present for trashed assets. */
+    deletedAt?: string;
     /** Duplicate group ID */
     duplicateId?: string | null;
     /** Video/gif duration in milliseconds (null for static images) */
@@ -3658,6 +3660,8 @@ export type TimeBucketAssetResponseDto = {
     country?: (string | null)[];
     /** Array of UTC timestamps when each asset was originally uploaded to Immich */
     createdAt: string[];
+    /** Array of UTC timestamps when each asset was moved to trash (only for trashed assets) */
+    deletedAt?: string[];
     /** Array of video/gif durations in milliseconds (null for static images) */
     duration: (number | null)[];
     /** Array of file creation timestamps in UTC */
@@ -9858,7 +9862,8 @@ export enum SyncRequestType {
 }
 export enum AssetOrderBy {
     TakenAt = "takenAt",
-    CreatedAt = "createdAt"
+    CreatedAt = "createdAt",
+    DeletedAt = "deletedAt"
 }
 export enum WorkflowResult {
     Completed = "completed",

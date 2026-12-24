@@ -1,5 +1,6 @@
 import { defaultLang } from '#lib/constants.ts';
 import { convertBCP47, getPreferredLocale } from '#lib/utils/i18n.ts';
+import { AssetOrderBy } from '@immich/sdk';
 import { persisted } from 'svelte-persisted-store';
 import { derived } from 'svelte/store';
 import { browser } from '$app/env';
@@ -126,6 +127,8 @@ export const placesViewSettings = persisted<PlacesViewSettings>('places-view-set
   groupBy: PlacesGroupBy.None,
   collapsedGroups: {},
 });
+
+export const trashOrderBy = persisted<AssetOrderBy>('trash-order-by', AssetOrderBy.TakenAt, {});
 
 export const showDeleteModal = persisted<boolean>('delete-confirm-dialog', true, {});
 

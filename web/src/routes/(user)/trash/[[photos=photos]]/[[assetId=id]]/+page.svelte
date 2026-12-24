@@ -12,7 +12,10 @@
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getTrashActions } from '#lib/services/trash.service.ts';
+  import { trashOrderBy } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
+  import { AssetOrderBy } from '@immich/sdk';
+  import { Select } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import type { PageData } from './$types';
@@ -28,7 +31,11 @@
   let { data }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const options = { isTrashed: true };
+  const options = $derived({ isTrashed: true, orderBy: $trashOrderBy });
+  const orderByOptions = $derived([
+    { value: AssetOrderBy.TakenAt, label: $t('sort_taken') },
+    { value: AssetOrderBy.DeletedAt, label: $t('sort_deleted') },
+  ]);
 
   if (!config.trash.enabled) {
     handlePromiseError(goto(Route.photos()));
@@ -44,6 +51,14 @@
     title={data.meta.title}
     scrollbar={false}
   >
+    {#snippet buttons()}
+      {#if !assetMultiSelectManager.selectionActive}
+        <div class="ms-auto me-2" title={$t('sort_trash_by')}>
+          <Select options={orderByOptions} bind:value={$trashOrderBy} class="w-fit min-w-44" />
+        </div>
+      {/if}
+    {/snippet}
+
     <Timeline enableRouting={true} bind:timelineManager {options} assetInteraction={assetMultiSelectManager}>
       <p class="p-4 font-medium text-gray-500/60 dark:text-gray-300/60">
         {$t('trashed_items_will_be_permanently_deleted_after', {

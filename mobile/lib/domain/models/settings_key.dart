@@ -52,6 +52,7 @@ enum SettingsKey<T> {
   timelineSmoothScrubbing<bool>(),
   timelineHideUnsorted<bool>(),
   timelineHideNotUploaded<bool>(),
+  timelineTrashSortBy<SortAssetsBy>(codec: EnumCodec(SortAssetsBy.values)),
 
   // Review
   reviewExcludedSources<List<String>>(codec: ListCodec(PrimitiveCodec.string)),

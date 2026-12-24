@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { TimeBucketAssetDto, TimeBucketDto, TimeBucketsResponseDto } from 'src/dtos/time-bucket.dto.js';
-import { AssetVisibility, Permission } from 'src/enum.js';
+import { AssetOrderBy, AssetVisibility, Permission } from 'src/enum.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -47,6 +47,10 @@ export class TimelineService extends BaseService {
   private async timeBucketChecks(auth: AuthDto, dto: TimeBucketDto) {
     if (dto.visibility === AssetVisibility.Locked) {
       requireElevatedPermission(auth);
+    }
+
+    if (dto.orderBy === AssetOrderBy.DeletedAt && !dto.isTrashed) {
+      throw new BadRequestException('Only trashed assets can be ordered by deletion date');
     }
 
     if (dto.albumId) {

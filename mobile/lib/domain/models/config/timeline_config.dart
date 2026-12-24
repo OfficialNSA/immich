@@ -13,5 +13,6 @@ abstract class TimelineConfig with _$TimelineConfig {
     @Default(false) bool smoothScrubbing,
     @Default(false) bool hideUnsorted,
     @Default(false) bool hideNotUploaded,
+    @Default(SortAssetsBy.taken) SortAssetsBy trashSortBy,
   }) = _TimelineConfig;
 }

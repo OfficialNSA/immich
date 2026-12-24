@@ -5,6 +5,7 @@ import {
   type Insertable,
   type Kysely,
   type NotNull,
+  type RawBuilder,
   type SelectQueryBuilder,
   type Selectable,
   type ShallowDehydrateObject,
@@ -105,6 +106,12 @@ export interface TimeBucketOptions extends AssetBuilderOptions {
   order?: AssetOrder;
   orderBy?: AssetOrderBy;
 }
+
+const bucketOrderExpressions: Record<AssetOrderBy, RawBuilder<unknown>> = {
+  [AssetOrderBy.TakenAt]: sql`(asset."localDateTime" AT TIME ZONE 'UTC')::date`,
+  [AssetOrderBy.CreatedAt]: sql`"createdAt"`,
+  [AssetOrderBy.DeletedAt]: sql`asset."deletedAt"`,
+};
 
 export interface TimeBucketItem {
   timeBucket: string;
@@ -869,6 +876,9 @@ export class AssetRepository {
               )
               .as('ratio'),
           ])
+          .$if(!!options.isTrashed, (qb) =>
+            qb.select(sql<string>`asset."deletedAt" at time zone 'utc'`.as('deletedAt')),
+          )
           .$if(!isMetadataHidden(auth), (qb) => qb.select(['asset_exif.city', 'asset_exif.country']))
           .$if(!!options.withCoordinates, (qb) => qb.select(['asset_exif.latitude', 'asset_exif.longitude']))
           .where('asset.deletedAt', options.isTrashed ? 'is not' : 'is', null)
@@ -947,12 +957,7 @@ export class AssetRepository {
           )
           .$if(!!options.isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
           .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
-          .orderBy(
-            options.orderBy === AssetOrderBy.CreatedAt
-              ? sql`"createdAt"`
-              : sql`(asset."localDateTime" AT TIME ZONE 'UTC')::date`,
-            order,
-          )
+          .orderBy(bucketOrderExpressions[options.orderBy ?? AssetOrderBy.TakenAt], order)
           .orderBy('asset.fileCreatedAt', order)
           .orderBy('asset.originalFileName', order),
       )
@@ -977,6 +982,9 @@ export class AssetRepository {
             eb.fn.coalesce(eb.fn('array_agg', ['status']), sql.lit('{}')).as('status'),
             eb.fn.coalesce(eb.fn('array_agg', ['thumbhash']), sql.lit('{}')).as('thumbhash'),
           ])
+          .$if(!!options.isTrashed, (qb) =>
+            qb.select((eb) => eb.fn.coalesce(eb.fn('array_agg', ['deletedAt']), sql.lit('{}')).as('deletedAt')),
+          )
           .$if(!isMetadataHidden(auth), (qb) =>
             qb.select((eb) => [
               eb.fn.coalesce(eb.fn('array_agg', ['city']), sql.lit('{}')).as('city'),

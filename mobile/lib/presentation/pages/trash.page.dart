@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/base_action_button.widget.dart';
 import 'package:immich_mobile/presentation/widgets/bottom_sheet/trash_bottom_sheet.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
 import 'package:immich_mobile/providers/infrastructure/action.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -27,7 +31,8 @@ class TrashPage extends StatelessWidget {
             throw Exception('User must be logged in to access trash');
           }
 
-          final timelineService = ref.watch(timelineFactoryProvider).trash(user.id);
+          final sortBy = ref.watch(appConfigProvider.select((config) => config.timeline.trashSortBy));
+          final timelineService = ref.watch(timelineFactoryProvider).trash(user.id, sortBy: sortBy);
           ref.onDispose(timelineService.dispose);
           return timelineService;
         }),
@@ -40,7 +45,7 @@ class TrashPage extends StatelessWidget {
           pinned: true,
           centerTitle: true,
           elevation: 0,
-          actions: const [_TrashKebabMenu()],
+          actions: const [_TrashSortMenu(), _TrashKebabMenu()],
         ),
         topSliverWidget: Consumer(
           builder: (context, ref, child) {
@@ -53,6 +58,35 @@ class TrashPage extends StatelessWidget {
           },
         ),
         bottomSheet: const TrashBottomBar(),
+      ),
+    );
+  }
+}
+
+class _TrashSortMenu extends ConsumerWidget {
+  const _TrashSortMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sortBy = ref.watch(appConfigProvider.select((config) => config.timeline.trashSortBy));
+    final settings = ref.watch(settingsProvider);
+    final options = [(SortAssetsBy.taken, context.t.sort_taken), (SortAssetsBy.deleted, context.t.sort_deleted)];
+
+    return MenuAnchor(
+      consumeOutsideTap: true,
+      menuChildren: [
+        for (final (value, label) in options)
+          RadioMenuButton<SortAssetsBy>(
+            value: value,
+            groupValue: sortBy,
+            onChanged: (_) => unawaited(settings.write(.timelineTrashSortBy, value)),
+            child: Text(label),
+          ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: context.t.sort_trash_by,
+        icon: const Icon(Icons.sort_rounded),
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }

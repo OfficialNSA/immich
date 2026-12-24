@@ -78,7 +78,8 @@ class TimelineFactory {
 
   TimelineService favorite(String userId) => TimelineService(_timelineRepository.favorite(userId, groupBy));
 
-  TimelineService trash(String userId) => TimelineService(_timelineRepository.trash(userId, groupBy));
+  TimelineService trash(String userId, {SortAssetsBy sortBy = SortAssetsBy.taken}) =>
+      TimelineService(_timelineRepository.trash(userId, groupBy, sortBy: sortBy));
 
   TimelineService archive(String userId) => TimelineService(_timelineRepository.archived(userId, groupBy));
 
